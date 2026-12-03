@@ -23,6 +23,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.RowConstraints;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.util.*;
 import java.util.List;
@@ -46,6 +47,13 @@ public class SquadPanel extends ImageBackgroundPanel {
             "[MIDWING]", "[MW]",
             "[FRONTWING]", "[FW]",
             "[STRIKER]", "[ST]");
+
+    /** สไตล์ตัวนับด้านบน: พื้นขาวโปร่งแสง มุมมน ตัวหนา (สีเขียวเมื่อเลือกครบ) */
+    private static final String COUNT_STYLE_BASE =
+            "-fx-background-color: rgba(255,255,255,0.85); -fx-background-radius: 8;"
+            + " -fx-padding: 6 18 6 18; -fx-font-size: 15px; -fx-font-weight: bold;";
+    private static final String COUNT_STYLE_NORMAL = COUNT_STYLE_BASE + " -fx-text-fill: #222222;";
+    private static final String COUNT_STYLE_COMPLETE = COUNT_STYLE_BASE + " -fx-text-fill: #1b7a2f;";
 
     private ComboBox<String> tacticComboBox, formationComboBox;
 
@@ -72,6 +80,7 @@ public class SquadPanel extends ImageBackgroundPanel {
         for (ListView<Player> list : List.of(poolJList, starterJList, benchJList)) {
             list.setCellFactory(lv -> new CompactPlayerCell());
         }
+        keepSingleSelection(List.of(poolJList, starterJList, benchJList));
 
         GridPane selectionPanel = new GridPane();
         selectionPanel.setHgap(10);
@@ -98,12 +107,9 @@ public class SquadPanel extends ImageBackgroundPanel {
         HBox transferBtnPanel = new HBox(5, toStarterBtn, toBenchBtn, removeBtn, autoSelectBtn, new SoundToggleButton());
         transferBtnPanel.setAlignment(Pos.CENTER);
 
-        toStarterBtn.setOnAction(e -> movePlayer(poolJList, poolListModel, starterListModel, 11));
-        toBenchBtn.setOnAction(e -> movePlayer(poolJList, poolListModel, benchListModel, 5));
-        removeBtn.setOnAction(e -> {
-            if (starterJList.getSelectionModel().getSelectedItem() != null) movePlayer(starterJList, starterListModel, poolListModel, 20);
-            else if (benchJList.getSelectionModel().getSelectedItem() != null) movePlayer(benchJList, benchListModel, poolListModel, 20);
-        });
+        toStarterBtn.setOnAction(e -> moveSelected(starterListModel, 11, "ตัวจริงครบ 11 คนแล้ว"));
+        toBenchBtn.setOnAction(e -> moveSelected(benchListModel, 5, "ตัวสำรองครบ 5 คนแล้ว"));
+        removeBtn.setOnAction(e -> moveSelected(poolListModel, 20, null));
         autoSelectBtn.setOnAction(e -> handleAutoSelect());
 
         tacticComboBox = new ComboBox<>(FXCollections.observableArrayList("Counter Attack", "Possession", "Wide Play"));
@@ -118,15 +124,19 @@ public class SquadPanel extends ImageBackgroundPanel {
         TitledPane configPanel = new TitledPane("Tactics & Formation", configRow);
         configPanel.setCollapsible(false);
 
+        // ตัวนับจำนวนที่เลือกแล้ว วางไว้ด้านบน มีพื้นขาวโปร่งรองให้อ่านง่าย
         statusCountLabel = new Label("Starters: 0/11 | Bench: 0/5");
-        statusCountLabel.setMaxWidth(Double.MAX_VALUE);
-        statusCountLabel.setAlignment(Pos.CENTER);
+        statusCountLabel.setStyle(COUNT_STYLE_NORMAL);
+        HBox countBox = new HBox(statusCountLabel);
+        countBox.setAlignment(Pos.CENTER);
+        countBox.setPadding(new Insets(0, 0, 10, 0));
+        root.setTop(countBox);
 
         Button confirmButton = new Button("Confirm Squad & Start Match");
         confirmButton.setMaxWidth(Double.MAX_VALUE);
         confirmButton.setOnAction(e -> handleConfirmSquad());
 
-        VBox outerSouth = new VBox(8, transferBtnPanel, configPanel, statusCountLabel, confirmButton);
+        VBox outerSouth = new VBox(8, transferBtnPanel, configPanel, confirmButton);
         outerSouth.setPadding(new Insets(10, 0, 0, 0));
         root.setBottom(outerSouth);
     }
@@ -151,13 +161,47 @@ public class SquadPanel extends ImageBackgroundPanel {
         updateCounts();
     }
 
-    private void movePlayer(ListView<Player> sourceList, ObservableList<Player> source, ObservableList<Player> target, int maxLimit) {
-        Player p = sourceList.getSelectionModel().getSelectedItem();
-        if (p != null && target.size() < maxLimit) {
-            source.remove(p);
-            target.add(p);
-            updateCounts();
+    /** เลือกได้ทีละลิสต์: เมื่อเลือกผู้เล่นในลิสต์หนึ่ง จะล้างการเลือกค้างของลิสต์อื่น */
+    private static void keepSingleSelection(List<ListView<Player>> lists) {
+        for (ListView<Player> list : lists) {
+            list.getSelectionModel().selectedItemProperty().addListener((obs, oldP, newP) -> {
+                if (newP == null) return;
+                for (ListView<Player> other : lists) {
+                    if (other != list) other.getSelectionModel().clearSelection();
+                }
+            });
         }
+    }
+
+    /**
+     * ย้ายผู้เล่นที่เลือกอยู่ (จากลิสต์ไหนก็ได้) ไปลิสต์ปลายทาง
+     * ถ้าปลายทางเต็ม จะไม่ย้ายและแจ้งเตือนด้วยข้อความ fullMessage (ถ้ามี)
+     */
+    private void moveSelected(ObservableList<Player> target, int maxLimit, String fullMessage) {
+        ListView<Player> sourceList = null;
+        for (ListView<Player> list : List.of(poolJList, starterJList, benchJList)) {
+            if (list.getSelectionModel().getSelectedItem() != null) sourceList = list;
+        }
+        if (sourceList == null) return;
+
+        ObservableList<Player> source = sourceList == poolJList ? poolListModel
+                : sourceList == starterJList ? starterListModel : benchListModel;
+        if (source == target) return;
+
+        if (target.size() >= maxLimit) {
+            if (fullMessage != null) {
+                Alert alert = new Alert(Alert.AlertType.INFORMATION, fullMessage);
+                alert.setTitle("Squad");
+                alert.setHeaderText(null);
+                if (getScene() != null) alert.initOwner(getScene().getWindow());
+                alert.showAndWait();
+            }
+            return;
+        }
+        Player p = sourceList.getSelectionModel().getSelectedItem();
+        source.remove(p);
+        target.add(p);
+        updateCounts();
     }
 
     private void handleAutoSelect() {
@@ -286,6 +330,9 @@ public class SquadPanel extends ImageBackgroundPanel {
     }
 
     private void updateCounts() {
-        statusCountLabel.setText(String.format("Starters: %d/11 | Bench: %d/5", starterListModel.size(), benchListModel.size()));
+        int starters = starterListModel.size();
+        int bench = benchListModel.size();
+        statusCountLabel.setText(String.format("Starters: %d/11 | Bench: %d/5", starters, bench));
+        statusCountLabel.setStyle(starters == 11 && bench == 5 ? COUNT_STYLE_COMPLETE : COUNT_STYLE_NORMAL);
     }
 }

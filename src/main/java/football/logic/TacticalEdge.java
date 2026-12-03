@@ -29,6 +29,8 @@ public final class TacticalEdge {
     static final double OUT_OF_POSITION_SAME_GROUP = 0.005; // ลงผิดตำแหน่งแต่อยู่กลุ่มเดียวกัน (เช่น MF แทน MW)
     static final double OUT_OF_POSITION_CROSS_GROUP = 0.01; // ลงข้ามกลุ่ม (เช่น ST แทน CB)
     static final double OUT_OF_POSITION_MAX = 0.05;
+    static final double KEEPER_SHARE_PER_POINT = 0.01;  // ต่อ 1 แต้ม keeperFit ของผู้รักษาประตูตัวจริง (ตอนนี้มีผลกับ Possession)
+    static final double KEEPER_SHARE_MAX = 0.03;
 
     // คู่ปะทะตามตำแหน่ง (ฝ่ายบุกของเรา vs ฝ่ายรับของอีกทีม)
     static final double DUEL_SHARE_PER_POINT = 0.015;   // ต่อ 1 แต้มส่วนต่างค่าพลัง
@@ -48,10 +50,11 @@ public final class TacticalEdge {
     private final double manCount;
     private final double fatigue;       // ค่าลบเสมอ (หรือ 0)
     private final double outOfPosition; // ค่าลบเสมอ (หรือ 0)
+    private final double keeperPassing; // จากค่าส่งของผู้รักษาประตู (เฉพาะแผนที่สนใจ ไม่งั้น 0)
 
     private TacticalEdge(double tacticMatchup, double formationControl, double formationFit,
                          double squadFit, double duels, double stance, double manCount,
-                         double fatigue, double outOfPosition) {
+                         double fatigue, double outOfPosition, double keeperPassing) {
         this.tacticMatchup = tacticMatchup;
         this.formationControl = formationControl;
         this.formationFit = formationFit;
@@ -61,6 +64,7 @@ public final class TacticalEdge {
         this.manCount = manCount;
         this.fatigue = fatigue;
         this.outOfPosition = outOfPosition;
+        this.keeperPassing = keeperPassing;
     }
 
     /** คำนวณผลของ team เมื่อเจอ opponent */
@@ -82,8 +86,9 @@ public final class TacticalEdge {
         double men = (team.getStarters().size() - 11) * MAN_SHARE;
         double fatigue = (Fatigue.averageFactor(team) - 1.0) * FATIGUE_SHARE;
         double position = -outOfPositionPenalty(team);
+        double keeper = keeperShare(team);
 
-        return new TacticalEdge(matchup, control, formationFit, squadFit, duels, stance, men, fatigue, position);
+        return new TacticalEdge(matchup, control, formationFit, squadFit, duels, stance, men, fatigue, position, keeper);
     }
 
     // การเข้าถึงแต่ละองค์ประกอบ (ใช้ในเทสต์และ UI)
@@ -96,10 +101,11 @@ public final class TacticalEdge {
     public double manCount() { return manCount; }
     public double fatigue() { return fatigue; }
     public double outOfPosition() { return outOfPosition; }
+    public double keeperPassing() { return keeperPassing; }
 
     public double total() {
         return tacticMatchup + formationControl + formationFit + squadFit + duels
-                + stance + manCount + fatigue + outOfPosition;
+                + stance + manCount + fatigue + outOfPosition + keeperPassing;
     }
 
     // คู่ปะทะตามตำแหน่ง
@@ -173,6 +179,20 @@ public final class TacticalEdge {
 
         double diff = averageFit(starters, tactic) - averageFit(everyone, tactic);
         return clamp(diff * FIT_SHARE_PER_POINT, -FIT_SHARE_MAX, FIT_SHARE_MAX);
+    }
+
+    /**
+     * โบนัสจากผู้รักษาประตูตัวจริงตามที่แผนสนใจ (ตอนนี้คือ Passing ของแผน Possession)
+     * ไม่มี GK ลงสนาม (เช่น ใบแดง) = 0
+     */
+    private static double keeperShare(TeamSetup team) {
+        for (Player p : team.getStarters()) {
+            if (p.getPosition() == Position.GK) {
+                double share = team.getTactic().keeperFit(p) * KEEPER_SHARE_PER_POINT;
+                return clamp(share, -KEEPER_SHARE_MAX, KEEPER_SHARE_MAX);
+            }
+        }
+        return 0;
     }
 
     private static List<Player> outfield(List<Player> players) {

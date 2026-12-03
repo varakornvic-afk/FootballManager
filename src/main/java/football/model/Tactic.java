@@ -14,4 +14,12 @@ public interface Tactic {
     boolean beats(Tactic other);
 
     int fitScore(Player player);
+
+    /**
+     * คะแนนที่ผู้รักษาประตูช่วยแผนนี้ (หน่วยเป็น "แต้ม" บวก = ช่วย ลบ = ฉุด)
+     * ค่าเริ่มต้นคือ 0 คือแผนส่วนใหญ่ไม่สนใจผู้รักษาประตู มีเฉพาะบางแผนที่ override
+     */
+    default int keeperFit(Player keeper) {
+        return 0;
+    }
 }

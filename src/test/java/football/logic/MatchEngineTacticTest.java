@@ -47,6 +47,11 @@ class MatchEngineTacticTest {
         return new GoalKeeper(prefix + "GK", 2, 2, 2, 3, 2, 3, 10); // saving 10
     }
 
+    /** GK ที่ปรับแค่ passing (ค่าพลังรวมยัง 24 โดยหัก saving ออกตามส่วนที่เพิ่ม) */
+    private static Player keeperWithPassing(String prefix, int passing) {
+        return new GoalKeeper(prefix + "GK", 2, passing, 2, 3, 2, 3, 12 - passing);
+    }
+
     private static Player weakKeeper(String prefix) {
         return new GoalKeeper(prefix + "GK", 6, 5, 4, 3, 2, 1, 3);  // saving 3
     }
@@ -504,6 +509,66 @@ class MatchEngineTacticTest {
         assertTrue(good > 0);
         assertTrue(good <= TacticalEdge.FIT_SHARE_MAX + EPS);
         assertTrue(bad < 0);
+    }
+
+    // ค่าส่งของผู้รักษาประตูมีผลกับแผน Possession
+
+    private static TeamSetup teamWithKeeper(String prefix, Tactic tactic, Player keeper) {
+        Formation f = new Formation442();
+        return teamOf(prefix, tactic, f, Stance.NORMAL, lineup(prefix, f, Map.of()), keeper);
+    }
+
+    @Test
+    void possessionGainsFromAKeeperWhoPassesWell() {
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup good = teamWithKeeper("G", new Possession(), keeperWithPassing("G", 5));
+
+        assertEquals(2 * TacticalEdge.KEEPER_SHARE_PER_POINT, TacticalEdge.of(good, opponent).keeperPassing(), EPS);
+    }
+
+    @Test
+    void possessionLosesFromAKeeperWhoPassesPoorly() {
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup poor = teamWithKeeper("P", new Possession(), keeperWithPassing("P", 2));
+
+        assertEquals(-TacticalEdge.KEEPER_SHARE_PER_POINT, TacticalEdge.of(poor, opponent).keeperPassing(), EPS);
+    }
+
+    @Test
+    void possessionIsNeutralForAKeeperWithAveragePassing() {
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup average = teamWithKeeper("N", new Possession(), keeperWithPassing("N", 3));
+
+        assertEquals(0.0, TacticalEdge.of(average, opponent).keeperPassing(), EPS);
+        assertEquals(0.0, TacticalEdge.of(team("D", new Possession(), Stance.NORMAL), opponent).keeperPassing(), EPS); // defaultKeeper passing 3
+    }
+
+    @Test
+    void keeperPassingBonusIsCapped() {
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup extreme = teamWithKeeper("E", new Possession(), keeperWithPassing("E", 10)); // +7 แต้ม แต่ติดเพดาน
+        assertEquals(TacticalEdge.KEEPER_SHARE_MAX, TacticalEdge.of(extreme, opponent).keeperPassing(), EPS);
+    }
+
+    @Test
+    void counterAttackAndWidePlayIgnoreKeeperPassing() {
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+
+        for (Tactic tactic : List.of(new CounterAttack(), new WidePlay())) {
+            TeamSetup passer = teamWithKeeper("H", tactic, keeperWithPassing("H", 8));
+            assertEquals(0.0, TacticalEdge.of(passer, opponent).keeperPassing(), EPS, tactic.getName());
+        }
+    }
+
+    @Test
+    void keeperPassingFeedsIntoTheTotalAndNothingElse() {
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup average = teamWithKeeper("N", new Possession(), keeperWithPassing("N", 3));
+        TeamSetup good = teamWithKeeper("G", new Possession(), keeperWithPassing("G", 5));
+
+        double diff = TacticalEdge.of(good, opponent).total() - TacticalEdge.of(average, opponent).total();
+
+        assertEquals(2 * TacticalEdge.KEEPER_SHARE_PER_POINT, diff, EPS);
     }
 
     @Test

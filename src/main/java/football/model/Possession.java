@@ -20,4 +20,13 @@ public class Possession implements Tactic {
         if (p.getPosition() == Position.MIDFIELD) score += p.getPassing() / 2;
         return score;
     }
+
+    /** ค่าส่งของผู้รักษาประตูที่ถือว่าปานกลาง (เท่ากับค่านี้ = ไม่ช่วยไม่ฉุด) */
+    static final int NEUTRAL_KEEPER_PASSING = 3;
+
+    /** ผู้รักษาประตูที่จ่ายเก่งช่วยต่อบอลจากแดนหลังได้ (ส่วนต่างของ Passing จากค่ากลาง) */
+    @Override
+    public int keeperFit(Player keeper) {
+        return keeper.getPassing() - NEUTRAL_KEEPER_PASSING;
+    }
 }
