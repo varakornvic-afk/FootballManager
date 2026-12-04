@@ -28,6 +28,7 @@ class football.logic.MatchEngine {
 ~ {static} double SHOT_SKILL_PER_POINT
 ~ {static} double SHOT_SKILL_MAX
 ~ {static} double NEUTRAL_SHOOT
+~ {static} double KEEPER_BLOCK_WEIGHT
 ~ {static} double NEUTRAL_BLOCK
 ~ {static} double COUNTER_STRIKER_PER_POINT
 ~ {static} double COUNTER_STRIKER_MAX
@@ -37,29 +38,46 @@ class football.logic.MatchEngine {
 ~ {static} double WIDE_HEADING_PER_POINT
 ~ {static} double WIDE_HEADING_MAX
 ~ {static} double NEUTRAL_ST_HEADING
+~ {static} double COUNTER_FB_DEFENSE_PER_POINT
+~ {static} double COUNTER_FB_DEFENSE_MAX
+~ {static} double NEUTRAL_FB_DEFENSE
+~ {static} double WIDE_FB_PASSING_PER_POINT
+~ {static} double WIDE_FB_PASSING_MAX
+~ {static} double NEUTRAL_FB_PASSING
+~ {static} double POSSESSION_FWD_DEFENSE_PER_POINT
+~ {static} double POSSESSION_FWD_DEFENSE_MAX
+~ {static} double NEUTRAL_FWD_DEFENSE
 ~ {static} double MIN_GOAL_CHANCE
 ~ {static} double MAX_GOAL_CHANCE
++ {static} int FORFEIT_RED_CARDS
++ {static} String FORFEIT_MARK
 - Random rand
+- Map<String,Integer> yellowCards
+- Map<String,Integer> redCards
+- int forfeitRedCards
 + <<Create>> MatchEngine()
 + <<Create>> MatchEngine(long)
+~ <<Create>> MatchEngine(long,int)
 + MatchHalfResult simulatePeriod(int,int,TeamSetup,TeamSetup)
 + List<MatchEvent> generateHalfEvents(int,int,TeamSetup,TeamSetup)
 ~ {static} double homeEventShare(TeamSetup,TeamSetup)
 ~ {static} double shotConversionChance(TeamSetup,TeamSetup,Player)
+~ {static} double averageDefense(TeamSetup,Position[])
+~ {static} double averagePassing(TeamSetup,Position[])
 ~ {static} double averageMidfieldPassing(TeamSetup)
 ~ {static} double defenseBlock(TeamSetup)
 - {static} double clamp(double,double,double)
 - Player selectByShoot(List<Player>)
 - {static} double shootWeight(Player)
 - Player notGoalkeeper(List<Player>,Player)
+- boolean isSecondYellow(String,Player)
+- boolean registerRedCard(String)
 - void applyEventFatigue(Player)
 }
 
 class football.logic.MatchHalfResult {
-- int homeGoals
 - List<MatchEvent> events
-+ <<Create>> MatchHalfResult(int,List<MatchEvent>)
-+ int getHomeGoals()
++ <<Create>> MatchHalfResult(List<MatchEvent>)
 + List<MatchEvent> getEvents()
 }
 
@@ -76,6 +94,11 @@ class football.logic.TacticalEdge {
 ~ {static} double OUT_OF_POSITION_SAME_GROUP
 ~ {static} double OUT_OF_POSITION_CROSS_GROUP
 ~ {static} double OUT_OF_POSITION_MAX
+~ {static} double KEEPER_SHARE_PER_POINT
+~ {static} double KEEPER_SHARE_MAX
+~ {static} double KEEPER_SWEEP_PER_POINT
+~ {static} double KEEPER_SWEEP_MAX
+~ {static} double NEUTRAL_KEEPER_SWEEP
 ~ {static} double DUEL_SHARE_PER_POINT
 ~ {static} double DUEL_MAX
 ~ {static} double DUELS_TOTAL_MAX
@@ -91,7 +114,9 @@ class football.logic.TacticalEdge {
 - double manCount
 - double fatigue
 - double outOfPosition
-- <<Create>> TacticalEdge(double,double,double,double,double,double,double,double,double)
+- double keeperPassing
+- double keeperSweeping
+- <<Create>> TacticalEdge(double,double,double,double,double,double,double,double,double,double,double)
 + {static} TacticalEdge of(TeamSetup,TeamSetup)
 + double tacticMatchup()
 + double formationControl()
@@ -102,6 +127,8 @@ class football.logic.TacticalEdge {
 + double manCount()
 + double fatigue()
 + double outOfPosition()
++ double keeperPassing()
++ double keeperSweeping()
 + double total()
 - {static} double duels(TeamSetup,TeamSetup)
 - {static} double duelShare(double)
@@ -113,14 +140,9 @@ class football.logic.TacticalEdge {
 - {static} double stanceShare(Stance)
 - {static} int groupOf(Position)
 ~ {static} double outOfPositionPenalty(TeamSetup)
+- {static} double keeperShare(TeamSetup)
+- {static} double keeperSweepShare(TeamSetup)
 - {static} double clamp(double,double,double)
-}
-
-class football.logic.MatchRules {
-+ {static} double TACTIC_ADVANTAGE
-+ {static} double BASE_PENALTY
-- <<Create>> MatchRules()
-+ {static} double tacticModifier(Tactic,Tactic,Formation)
 }
 
 class football.logic.Fatigue {
@@ -177,8 +199,6 @@ football.logic.MatchStatistics ..> football.event.MatchEvent
 football.logic.StaminaManager ..> football.event.MatchEvent
 football.logic.StaminaManager ..> football.model.TeamSetup
 football.logic.TacticalEdge ..> football.model.TeamSetup
-football.logic.MatchRules ..> football.model.Tactic
-football.logic.MatchRules ..> football.model.Formation
 football.logic.Fatigue ..> football.model.Player
 football.logic.Fatigue ..> football.model.TeamSetup
 hide football.logic.MatchEngine fields

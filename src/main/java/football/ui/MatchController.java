@@ -27,6 +27,8 @@ public class MatchController {
     private TeamSetup homeOriginalSetup, awayOriginalSetup;
     private Match currentMatch;
     private UiTimer liveTimer;
+    private final List<UiTimer> pendingTimers = new ArrayList<>();
+    private boolean matchInProgress = false;
     private int currentEventIndex = 0;
     private boolean isSecondHalfRunning = false;
     private List<MatchEvent> h1Events, h2Events;
@@ -84,15 +86,54 @@ public class MatchController {
         for (Player p : team.getBench()) p.setStamina(p.getMaxStamina());
     }
 
+    /** ยกเลิกทุกอย่างของแมตช์ที่ค้างอยู่: timer ทั้งหมด, ป๊อปอัป, เสียงเอฟเฟกต์ แล้วถือว่าแมตช์จบ */
     public void stop() {
+        matchInProgress = false;
         if (liveTimer != null) liveTimer.stop();
+        for (UiTimer t : new ArrayList<>(pendingTimers)) t.stop();
+        pendingTimers.clear();
+        popups.cancelAll();
+        SoundManager.stopEffects();
+    }
+
+    /** กำลังแข่งอยู่หรือไม่ (ตั้งแต่เตะเริ่มจนถึงหมดเวลา/ปรับแพ้) */
+    public boolean isMatchInProgress() {
+        return matchInProgress;
+    }
+
+    /**
+     * ถามยืนยันก่อนออกจากแมตช์ที่กำลังแข่ง คืน true ถ้าออกได้ (ไม่ได้แข่งอยู่ หรือผู้เล่นกดยืนยัน)
+     * ระหว่างรอคำตอบจะพักการเล่นไว้ ถ้าไม่ออกก็เล่นต่อ
+     */
+    public boolean confirmLeaveMatch() {
+        if (!matchInProgress) return true;
+        boolean wasRunning = liveTimer != null && liveTimer.isRunning();
+        if (wasRunning) liveTimer.stop();
+        Alert alert = new Alert(Alert.AlertType.WARNING,
+                "Leave the match now? It will end with no result.",
+                ButtonType.YES, ButtonType.NO);
+        alert.setTitle("Leave Match");
+        alert.setHeaderText(null);
+        alert.initOwner(parent);
+        boolean leave = alert.showAndWait().filter(b -> b == ButtonType.YES).isPresent();
+        if (!leave && wasRunning && matchInProgress) liveTimer.start();
+        return leave;
+    }
+
+    /** timer ครั้งเดียวของแมตช์ (เช่น ปิดป๊อปอัปอัตโนมัติ) เก็บไว้เพื่อให้ stop() ยกเลิกได้ทั้งหมด */
+    private UiTimer newPendingTimer(int delayMs, Runnable action) {
+        pendingTimers.removeIf(t -> !t.isRunning());
+        UiTimer t = new UiTimer(delayMs, action);
+        pendingTimers.add(t);
+        return t;
     }
 
     // MATCH FLOW
 
     public void runMatchSimulation() {
         SoundManager.stopMenuMusic(); // เริ่มแข่งแล้ว ตัดเพลงให้เสียงเหตุการณ์ในเกมชัด
-        if (liveTimer != null && liveTimer.isRunning()) liveTimer.stop();
+        stop();   // ยกเลิกของแมตช์เก่าที่อาจค้างอยู่ (timer ป๊อปอัป เสียง)
+        matchInProgress = true;
         resetTeamsForNewMatch();
         view.clearLog();
         view.showMatchBackground();
@@ -148,7 +189,7 @@ public class MatchController {
         List<Player> oldHomeStarters = new ArrayList<>(homeTeamSetup.getStarters());
         List<Player> oldAwayStarters = new ArrayList<>(awayTeamSetup.getStarters());
 
-        awayTeamSetup = AwayTeamAI.adaptAtHalftime(awayTeamSetup, liveHomeGoals, liveAwayGoals, Math.max(0, 3 - awaySubsUsed));
+        awayTeamSetup = AwayTeamAI.adaptAtHalftime(awayTeamSetup, homeTeamSetup.getTactic(), liveHomeGoals, liveAwayGoals, Math.max(0, 3 - awaySubsUsed));
         currentMatch.setAwayTeam(awayTeamSetup);
         // นับการเปลี่ยนตัวช่วงพักครึ่งของทีมเยือนเข้าโควตา 3 ตัวด้วย
         awaySubsUsed += SubstitutionDetector.detect(oldAwayStarters, awayTeamSetup.getStarters(), false).size();
@@ -181,6 +222,7 @@ public class MatchController {
     }
 
     private void handleFullTime() {
+        matchInProgress = false;
         liveTimer.stop();
         appendColoredLog("");
         appendColoredLog(String.format("=== FULL TIME: Home %d - %d Away ===", liveHomeGoals, liveAwayGoals));
@@ -211,7 +253,7 @@ public class MatchController {
         // แสดง Pop-up 2-in-1
         popups.showEventPopupAndWait(new GameEvent.SubstitutionEvent(sub.playerOut, sub.playerIn, PlayerImageResolver.getPlayerImagePath(sub.playerIn), sub.isHome), sub.isHome, false);
 
-        UiTimer timer = new UiTimer(2000, () -> {
+        UiTimer timer = newPendingTimer(2000, () -> {
             popups.closeCurrentPopup();
             playSubQueue(subs, index + 1, tag, onComplete);
         });
@@ -277,7 +319,7 @@ public class MatchController {
         SoundManager.play(isHome ? SoundManager.GOAL_CHEER : SoundManager.GOAL_CONCEDED, SoundManager.SOFT_VOLUME);
         popups.showPopup(new GameEvent.PenaltyEvent(playerName, PlayerImageResolver.getPlayerImagePath(playerName), isHome), isHome);
 
-        UiTimer penaltyResultTimer = new UiTimer(2000, () -> {
+        UiTimer penaltyResultTimer = newPendingTimer(2000, () -> {
             popups.closeCurrentPopup();
 
             boolean isGoal = Math.random() < 0.75;
@@ -301,7 +343,7 @@ public class MatchController {
                 popups.showPopup(new GameEvent.SaveEvent(keeperName, PlayerImageResolver.getPlayerImagePath(keeperName), !isHome), !isHome);
             }
 
-            UiTimer autoCloseOutcomeTimer = new UiTimer(2000, () -> {
+            UiTimer autoCloseOutcomeTimer = newPendingTimer(2000, () -> {
                 popups.closeCurrentPopup();
                 if (liveTimer != null) liveTimer.start();
             });
@@ -349,36 +391,47 @@ public class MatchController {
 
             // ใช้ withoutPlayer แทน create() เพราะตัวจริงเหลือ 10 คน (create บังคับ 11)
             if (isHome && homeTeamSetup != null) {
-                if (homeTeamSetup.getStarters().contains(p) && p.getPosition() != Position.GK) {
+                if (homeTeamSetup.getStarters().contains(p) && p.getPosition() != Position.GOALKEEPER) {
                     homeTeamSetup = homeTeamSetup.withoutPlayer(p);
                     currentMatch.setHomeTeam(homeTeamSetup);
                 }
             } else if (!isHome && awayTeamSetup != null) {
-                if (awayTeamSetup.getStarters().contains(p) && p.getPosition() != Position.GK) {
+                if (awayTeamSetup.getStarters().contains(p) && p.getPosition() != Position.GOALKEEPER) {
                     awayTeamSetup = awayTeamSetup.withoutPlayer(p);
                     currentMatch.setAwayTeam(awayTeamSetup);
                 }
             }
         }
 
-        if (desc.contains("FORFEITED")) {
-            if (liveTimer != null) liveTimer.stop();
-            appendColoredLog("");
-            appendColoredLog("🚨 MATCH FORFEITED! " + teamName + " RECEIVED 5 RED CARDS!");
-            Alert alert = new Alert(Alert.AlertType.ERROR,
-                    "🚨 MATCH FORFEITED!\nทีม " + teamName + " ได้รับใบแดงครบ 5 คน! ถูกปรับแพ้อัตโนมัติ");
-            alert.setTitle("Match Forfeited");
-            alert.setHeaderText(null);
-            alert.initOwner(parent);
-            alert.showAndWait();
+        if (desc.contains(MatchEngine.FORFEIT_MARK)) {
+            endByForfeit(teamName, isHome);
             return null;
         }
         return log;
     }
 
+    /** ทีมได้ใบแดงครบ 5 ใบ: ปรับแพ้ 0-3 แล้วจบแมตช์ทันที */
+    private void endByForfeit(String teamName, boolean forfeiterIsHome) {
+        if (liveTimer != null) liveTimer.stop();
+        appendColoredLog("");
+        appendColoredLog("🚨 MATCH FORFEITED! " + teamName + " RECEIVED 5 RED CARDS!");
+        Alert alert = new Alert(Alert.AlertType.ERROR,
+                "🚨 MATCH FORFEITED!\nทีม " + teamName + " ได้รับใบแดงครบ 5 คน! ถูกปรับแพ้ 0-3");
+        alert.setTitle("Match Forfeited");
+        alert.setHeaderText(null);
+        alert.initOwner(parent);
+        alert.showAndWait();
+
+        liveHomeGoals = forfeiterIsHome ? 0 : 3;
+        liveAwayGoals = forfeiterIsHome ? 3 : 0;
+        updateScoreBoard(90);
+        handleFullTime();
+    }
+
     private void handleYellowCard(MatchEvent ev, String teamName, String playerName, boolean isHome) {
         Player p = ev.getPlayer();
-        if (p != null) yellowCardPlayers.add(p.getName());
+        // จดเฉพาะฝั่งเรา (ใช้แสดง 🟨 ในหน้าเปลี่ยนตัวของเรา) กันนักเตะชื่อซ้ำฝั่งตรงข้ามถูกจดไปด้วย
+        if (p != null && isHome) yellowCardPlayers.add(p.getName());
 
         String cardLog = String.format("[%d'] %s: FOUL by %s (YELLOW CARD 🟨)", ev.getMinute(), teamName, playerName);
         appendColoredLog(cardLog);
@@ -388,7 +441,7 @@ public class MatchController {
 
         popups.showPopup(new GameEvent.FoulEvent(playerName, PlayerImageResolver.getPlayerImagePath(playerName), false, isHome), isHome);
 
-        UiTimer ycTimer = new UiTimer(2000, () -> {
+        UiTimer ycTimer = newPendingTimer(2000, () -> {
             popups.closeCurrentPopup();
 
             if (isHome && p != null) {
@@ -435,7 +488,7 @@ public class MatchController {
         String keeperName = "Goalkeeper";
         if (defendingTeam != null && defendingTeam.getStarters() != null) {
             for (Player p : defendingTeam.getStarters()) {
-                if (p.getPosition() == Position.GK || p instanceof GoalKeeper) {
+                if (p.getPosition() == Position.GOALKEEPER || p instanceof GoalKeeper) {
                     keeperName = p.getName();
                     break;
                 }

@@ -16,17 +16,16 @@ class MatchHalfResultTest {
     }
 
     @Test
-    void storesGoalsAndEvents() {
+    void storesEvents() {
         MatchEvent goal = goal();
-        MatchHalfResult result = new MatchHalfResult(2, List.of(goal));
+        MatchHalfResult result = new MatchHalfResult(List.of(goal));
 
-        assertEquals(2, result.getHomeGoals());
         assertEquals(List.of(goal), result.getEvents());
     }
 
     @Test
     void nullEventsBecomeAnEmptyList() {
-        MatchHalfResult result = new MatchHalfResult(0, null);
+        MatchHalfResult result = new MatchHalfResult(null);
 
         assertTrue(result.getEvents().isEmpty());
     }
@@ -35,7 +34,7 @@ class MatchHalfResultTest {
     void eventsAreCopiedSoLaterChangesDoNotLeakIn() {
         List<MatchEvent> source = new ArrayList<>();
         source.add(goal());
-        MatchHalfResult result = new MatchHalfResult(1, source);
+        MatchHalfResult result = new MatchHalfResult(source);
 
         source.add(goal());
 
@@ -44,7 +43,7 @@ class MatchHalfResultTest {
 
     @Test
     void returnedEventListCannotBeModified() {
-        MatchHalfResult result = new MatchHalfResult(1, List.of(goal()));
+        MatchHalfResult result = new MatchHalfResult(List.of(goal()));
 
         assertThrows(UnsupportedOperationException.class, () -> result.getEvents().add(goal()));
     }

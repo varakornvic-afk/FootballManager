@@ -20,12 +20,13 @@ public class MatchEngine {
     static final double BASE_GOAL_CHANCE = 0.35;
     static final double ATTACK_VS_DEFENSE_GOAL = 0.01; // ต่อ 1 แต้มที่ attack ของฟอร์เมชันผู้ยิงสูงกว่า defense ของฟอร์เมชันทีมรับ
     static final double TACTIC_WIN_GOAL = 0.03;       // ผู้ยิงชนะทางแผนผู้รับ: เข้าง่ายขึ้น (แพ้ทาง: ยากขึ้น)
-    static final double STANCE_GOAL = 0.04;           // ทีมรับเล่น ALL_OUT_ATTACK: เสียง่ายขึ้น, PARK_THE_BUS: เสียยากขึ้น
+    static final double STANCE_GOAL = 0.12;           // ทีมรับเล่น ALL_OUT_ATTACK: เสียง่ายขึ้น, PARK_THE_BUS: เสียยากขึ้น
     // ฝีมือผู้ยิง (Shoot) สู้แนวรับของทีมรับ (Defense เฉลี่ยของตัวสนาม + Saving ของ GK)
-    static final double SHOT_SKILL_PER_POINT = 0.02;
-    static final double SHOT_SKILL_MAX = 0.06;
+    static final double SHOT_SKILL_PER_POINT = 0.04;
+    static final double SHOT_SKILL_MAX = 0.15;
     static final double NEUTRAL_SHOOT = 3.8;          // Shoot เฉลี่ยของผู้เล่นสนามในพูล
-    static final double NEUTRAL_BLOCK = 4.3;          // แนวรับเฉลี่ยของพูล: (Defense เฉลี่ย 3.9 + Saving GK เฉลี่ย 9.25 / 2) / 2
+    static final double KEEPER_BLOCK_WEIGHT = 0.6;     // น้ำหนักของ GK (Saving หารสอง) ในแนวรับรวม ที่เหลือเป็น Defense เฉลี่ยของตัวสนาม
+    static final double NEUTRAL_BLOCK = 4.3;          // แนวรับเฉลี่ยของพูล: 0.4 x Defense เฉลี่ย 3.9 + 0.6 x (Saving GK เฉลี่ย 9.25 / 2) = 4.3
     // โบนัสแผน Counter Attack: กองหน้าตัวเป้า (STRIKER) ที่ Shoot สูงกว่าค่าเฉลี่ยจบสกอร์คมขึ้น (ได้เฉพาะโบนัส ไม่มีโทษ)
     static final double COUNTER_STRIKER_PER_POINT = 0.01;
     static final double COUNTER_STRIKER_MAX = 0.03;
@@ -37,10 +38,33 @@ public class MatchEngine {
     static final double WIDE_HEADING_PER_POINT = 0.01;
     static final double WIDE_HEADING_MAX = 0.02;
     static final double NEUTRAL_ST_HEADING = 3.5;
+    // แผน Counter Attack: แบ็ก (FULLBACK) ในสนามที่ Defense เฉลี่ยสูงกว่าค่ากลางตั้งรับแน่นก่อนสวนกลับ ได้โบนัส / ต่ำกว่าถูกหักนิดหน่อย
+    static final double COUNTER_FB_DEFENSE_PER_POINT = 0.04;
+    static final double COUNTER_FB_DEFENSE_MAX = 0.05;
+    static final double NEUTRAL_FB_DEFENSE = 4.0;
+    // แผน Possession: กองหน้า (STRIKER, FRONTWING) ในสนามที่ Defense เฉลี่ยสูงกว่าค่ากลางเพรสซิ่งแย่งบอลคืนได้ดี ได้โบนัส / ต่ำกว่าถูกหักนิดหน่อย
+    static final double POSSESSION_FWD_DEFENSE_PER_POINT = 0.02;
+    static final double POSSESSION_FWD_DEFENSE_MAX = 0.02;
+    static final double NEUTRAL_FWD_DEFENSE = 1.4;
+    // แผน Wide Play: แบ็ก (FULLBACK) ในสนามที่ Passing เฉลี่ยสูงกว่าค่ากลางเปิดบอลริมเส้นได้ดี ได้โบนัส / ต่ำกว่าถูกหักนิดหน่อย
+    static final double WIDE_FB_PASSING_PER_POINT = 0.04;
+    static final double WIDE_FB_PASSING_MAX = 0.05;
+    static final double NEUTRAL_FB_PASSING = 4.25;
     static final double MIN_GOAL_CHANCE = 0.15;
     static final double MAX_GOAL_CHANCE = 0.60;
 
     private final Random rand;
+
+    // จำนวนใบเหลืองที่แต่ละคนได้ในแมตช์นี้ คีย์ = "Home:ชื่อ" หรือ "Away:ชื่อ" (แยกฝั่ง เพราะนักเตะชื่อเดียวกันอาจอยู่ทั้งสองทีม)
+    private final Map<String, Integer> yellowCards = new HashMap<>();
+    /** จำนวนใบแดงสะสมของแต่ละทีมตลอดแมตช์ (ครบ FORFEIT_RED_CARDS ใบ = ถูกปรับแพ้) */
+    private final Map<String, Integer> redCards = new HashMap<>();
+    private int forfeitRedCards = FORFEIT_RED_CARDS;
+
+    /** จำนวนใบแดงที่ทำให้ทีมถูกปรับแพ้ */
+    public static final int FORFEIT_RED_CARDS = 5;
+    /** ข้อความที่ต่อท้ายคำอธิบายใบแดงใบที่ทำให้ถูกปรับแพ้ (UI ใช้ตรวจ) */
+    public static final String FORFEIT_MARK = "FORFEITED";
 
     public MatchEngine() {
         this(System.currentTimeMillis());
@@ -50,21 +74,15 @@ public class MatchEngine {
         this.rand = new Random(seed);
     }
 
+    /** ใช้ในเทสต์เท่านั้น: ปรับจำนวนใบแดงที่ทำให้ถูกปรับแพ้ เพราะครบ 5 ใบเกิดขึ้นยากมาก */
+    MatchEngine(long seed, int forfeitRedCards) {
+        this(seed);
+        this.forfeitRedCards = forfeitRedCards;
+    }
+
     /** จำลองการแข่งขันตามช่วงเวลา (Period) และคืนค่าผลการแข่งขันครึ่งนั้นๆ เป็น MatchHalfResult */
     public MatchHalfResult simulatePeriod(int startMinute, int endMinute, TeamSetup homeTeam, TeamSetup awayTeam) {
-        List<MatchEvent> events = generateHalfEvents(startMinute, endMinute, homeTeam, awayTeam);
-
-        int homeGoals = 0;
-
-        for (MatchEvent ev : events) {
-            if (ev.getEventType() == MatchEvent.EventType.GOAL) {
-                if ("Home".equalsIgnoreCase(ev.getTeamName())) {
-                    homeGoals++;
-                }
-            }
-        }
-
-        return new MatchHalfResult(homeGoals, events);
+        return new MatchHalfResult(generateHalfEvents(startMinute, endMinute, homeTeam, awayTeam));
     }
 
     /** คำนวณและสุ่มเหตุการณ์ที่จะเกิดขึ้นในแต่ละครึ่ง */
@@ -74,6 +92,7 @@ public class MatchEngine {
         // ความน่าจะเป็นที่เหตุการณ์จะเกิดกับทีมเหย้า (คิดจากแผน/ฟอร์เมชัน/ตัวผู้เล่น/Stance/จำนวนคนตอนต้นครึ่ง)
         double homeShare = homeEventShare(homeTeam, awayTeam);
 
+        halfLoop:
         for (int minute = startMinute; minute <= endMinute; minute += rand.nextInt(3) + 2) {
             double roll = rand.nextDouble();
             boolean isHomeEvent = rand.nextDouble() < homeShare;
@@ -120,11 +139,23 @@ public class MatchEngine {
 
                     if (foulRoll < 0.08) {
                         Player sentOff = notGoalkeeper(activeStarters, player);
+                        String redDesc = "Red card for " + sentOff.getName() + " 🟥 (Sent off!)";
+                        boolean forfeit = registerRedCard(teamName);
                         events.add(new MatchEvent(minute, teamName, sentOff, MatchEvent.EventType.RED_CARD,
-                                "Red card for " + sentOff.getName() + " 🟥 (Sent off!)"));
+                                forfeit ? redDesc + " " + FORFEIT_MARK : redDesc));
+                        if (forfeit) break halfLoop; // ทีมถูกปรับแพ้ ไม่ต้องสร้างเหตุการณ์ต่อ
                     } else if (foulRoll < 0.23) {
-                        events.add(new MatchEvent(minute, teamName, player, MatchEvent.EventType.YELLOW_CARD,
-                                "Yellow card for " + player.getName() + " 🟨"));
+                        if (isSecondYellow(teamName, player)) {
+                            // ใบเหลืองใบที่ 2 ของคนเดิมในทีมเดิม = ใบแดง
+                            String redDesc = "Red card for " + player.getName() + " 🟥 (Second yellow, sent off!)";
+                            boolean forfeit = registerRedCard(teamName);
+                            events.add(new MatchEvent(minute, teamName, player, MatchEvent.EventType.RED_CARD,
+                                    forfeit ? redDesc + " " + FORFEIT_MARK : redDesc));
+                            if (forfeit) break halfLoop; // ทีมถูกปรับแพ้ ไม่ต้องสร้างเหตุการณ์ต่อ
+                        } else {
+                            events.add(new MatchEvent(minute, teamName, player, MatchEvent.EventType.YELLOW_CARD,
+                                    "Yellow card for " + player.getName() + " 🟨"));
+                        }
                     } else {
                         events.add(new MatchEvent(minute, teamName, player, MatchEvent.EventType.FOUL,
                                 "Foul by " + player.getName() + " 🛑"));
@@ -187,6 +218,33 @@ public class MatchEngine {
             if (sharp > 0) chance += Math.min(sharp * COUNTER_STRIKER_PER_POINT, COUNTER_STRIKER_MAX);
         }
 
+        // Counter Attack: Defense ของแบ็กในสนาม สูงกว่าค่ากลางได้โบนัส ต่ำกว่าถูกหัก (ไม่มีแบ็กในสนามไม่คิด)
+        if (attacker.getTactic() instanceof CounterAttack) {
+            double fbDefense = averageDefense(attacker, Position.FULLBACK);
+            if (fbDefense > 0) {
+                chance += clamp((fbDefense - NEUTRAL_FB_DEFENSE) * COUNTER_FB_DEFENSE_PER_POINT,
+                        -COUNTER_FB_DEFENSE_MAX, COUNTER_FB_DEFENSE_MAX);
+            }
+        }
+
+        // Wide Play: Passing ของแบ็กในสนาม สูงกว่าค่ากลางได้โบนัส ต่ำกว่าถูกหัก (ไม่มีแบ็กในสนามไม่คิด)
+        if (attacker.getTactic() instanceof WidePlay) {
+            double fbPassing = averagePassing(attacker, Position.FULLBACK);
+            if (fbPassing > 0) {
+                chance += clamp((fbPassing - NEUTRAL_FB_PASSING) * WIDE_FB_PASSING_PER_POINT,
+                        -WIDE_FB_PASSING_MAX, WIDE_FB_PASSING_MAX);
+            }
+        }
+
+        // Possession: Defense ของกองหน้า (ST, FW) ในสนาม สูงกว่าค่ากลางได้โบนัส ต่ำกว่าถูกหัก (ไม่มีกองหน้าในสนามไม่คิด)
+        if (attacker.getTactic() instanceof Possession) {
+            double fwdDefense = averageDefense(attacker, Position.STRIKER, Position.FRONTWING);
+            if (fwdDefense > 0) {
+                chance += clamp((fwdDefense - NEUTRAL_FWD_DEFENSE) * POSSESSION_FWD_DEFENSE_PER_POINT,
+                        -POSSESSION_FWD_DEFENSE_MAX, POSSESSION_FWD_DEFENSE_MAX);
+            }
+        }
+
         // Possession: MF ที่จ่ายเก่งช่วยสร้างจังหวะยิงให้ทั้งทีม (ได้เฉพาะโบนัส ไม่มีโทษ)
         if (attacker.getTactic() instanceof Possession) {
             double passing = averageMidfieldPassing(attacker);
@@ -211,6 +269,24 @@ public class MatchEngine {
         return clamp(chance, MIN_GOAL_CHANCE, MAX_GOAL_CHANCE);
     }
 
+    /** Passing เฉลี่ยของผู้เล่นตัวจริงในตำแหน่งที่ระบุ; ไม่มีใครในตำแหน่งนั้นเลยคืน 0 */
+    static double averagePassing(TeamSetup team, Position... positions) {
+        List<Position> wanted = Arrays.asList(positions);
+        return team.getStarters().stream()
+                .filter(p -> wanted.contains(p.getPosition()))
+                .mapToInt(Player::getPassing)
+                .average().orElse(0);
+    }
+
+    /** Defense เฉลี่ยของผู้เล่นตัวจริงในตำแหน่งที่ระบุ; ไม่มีใครในตำแหน่งนั้นเลยคืน 0 */
+    static double averageDefense(TeamSetup team, Position... positions) {
+        List<Position> wanted = Arrays.asList(positions);
+        return team.getStarters().stream()
+                .filter(p -> wanted.contains(p.getPosition()))
+                .mapToInt(Player::getDefense)
+                .average().orElse(0);
+    }
+
     /** Passing เฉลี่ยของกองกลาง (MIDFIELD) ที่อยู่ในสนาม; ไม่มีกองกลางเลยคืน 0 */
     static double averageMidfieldPassing(TeamSetup team) {
         return team.getStarters().stream()
@@ -219,21 +295,21 @@ public class MatchEngine {
                 .average().orElse(0);
     }
 
-    /** แนวรับของทีม = เฉลี่ยของ (Defense เฉลี่ยของตัวสนาม) กับ (Saving ของ GK ที่ปรับสเกลลงครึ่งหนึ่ง) */
+    /** แนวรับของทีม = ถ่วงน้ำหนักระหว่าง (Defense เฉลี่ยของตัวสนาม) กับ (Saving ของ GK ที่ปรับสเกลลงครึ่งหนึ่ง) โดย GK ได้ KEEPER_BLOCK_WEIGHT */
     static double defenseBlock(TeamSetup team) {
         double defenseTotal = 0;
         int outfield = 0;
         double saving = 0;
         for (Player p : team.getStarters()) {
-            if (p.getPosition() == Position.GK) {
-                saving = p.getSaving();
+            if (p.getPosition() == Position.GOALKEEPER) {
+                saving = p.getSaving() * Fatigue.factor(p); // GK เหนื่อยจากการเซฟ เซฟได้แย่ลง
             } else {
                 defenseTotal += p.getDefense();
                 outfield++;
             }
         }
         double averageDefense = outfield == 0 ? 0 : defenseTotal / outfield;
-        return (averageDefense + saving / 2.0) / 2.0;
+        return (1 - KEEPER_BLOCK_WEIGHT) * averageDefense + KEEPER_BLOCK_WEIGHT * (saving / 2.0);
     }
 
     private static double clamp(double value, double min, double max) {
@@ -269,18 +345,39 @@ public class MatchEngine {
      * ถ้าสุ่มได้ GK ให้ใช้ผู้เล่นสนามคนถัดไปในลิสต์แทน (ไม่ใช้ rand เพื่อไม่ให้ผลสุ่มตาม seed เปลี่ยน)
      */
     private Player notGoalkeeper(List<Player> players, Player chosen) {
-        if (chosen.getPosition() != Position.GK && !(chosen instanceof GoalKeeper)) return chosen;
+        if (chosen.getPosition() != Position.GOALKEEPER && !(chosen instanceof GoalKeeper)) return chosen;
         int start = players.indexOf(chosen);
         for (int i = 1; i < players.size(); i++) {
             Player p = players.get((start + i) % players.size());
-            if (p.getPosition() != Position.GK && !(p instanceof GoalKeeper)) return p;
+            if (p.getPosition() != Position.GOALKEEPER && !(p instanceof GoalKeeper)) return p;
         }
         return chosen;
     }
 
+    /**
+     * นับใบเหลืองของผู้เล่นคนนี้ในทีมนี้ และคืน true ถ้านี่คือใบเหลืองใบที่ 2 (ต้องเป็นใบแดง)
+     * ผู้รักษาประตูไม่โดนไล่ออก (เหมือนกติกาใบแดงปกติ) จึงไม่นับ
+     * ไม่ใช้ rand เพื่อไม่ให้ผลสุ่มตาม seed เปลี่ยน
+     */
+    /** นับใบแดงของทีม คืน true ถ้าครบ FORFEIT_RED_CARDS ใบ (ทีมนี้ถูกปรับแพ้) */
+    private boolean registerRedCard(String teamName) {
+        return redCards.merge(teamName, 1, Integer::sum) >= forfeitRedCards;
+    }
+
+    private boolean isSecondYellow(String teamName, Player player) {
+        if (player.getPosition() == Position.GOALKEEPER || player instanceof GoalKeeper) return false;
+        String key = teamName + ":" + player.getName();
+        int count = yellowCards.merge(key, 1, Integer::sum);
+        if (count >= 2) {
+            yellowCards.remove(key);
+            return true;
+        }
+        return false;
+    }
+
     /** สุ่มลดค่า Stamina (โอกาส 10%) เฉพาะนักเตะที่ไม่ใช่ผู้รักษาประตู */
     private void applyEventFatigue(Player player) {
-        if (player.getPosition() != Position.GK && rand.nextDouble() < 0.10) {
+        if (player.getPosition() != Position.GOALKEEPER && rand.nextDouble() < 0.10) {
             player.setStamina(Math.max(0, player.getStamina() - 1));
         }
     }

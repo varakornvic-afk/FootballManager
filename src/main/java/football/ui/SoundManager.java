@@ -33,6 +33,7 @@ public final class SoundManager {
     private static final Map<String, Media> mediaCache = new HashMap<>();
     private static final Set<MediaPlayer> activeEffects = new HashSet<>(); // กัน GC เก็บทิ้งระหว่างเล่น
     private static final List<Runnable> muteListeners = new ArrayList<>();
+    private static final Set<PauseTransition> pendingDelays = new HashSet<>(); // เสียงที่รอหน่วงเวลา
 
     private static MediaPlayer menuPlayer;
     private static boolean menuWanted = false; // ตอนนี้อยู่หน้าเมนูหรือไม่ (ควรมีเพลงไหม)
@@ -128,8 +129,23 @@ public final class SoundManager {
     /** เล่นเสียงหลังจากหน่วงเวลา (มิลลิวินาที) */
     public static void playAfter(String path, int delayMs) {
         PauseTransition delay = new PauseTransition(Duration.millis(delayMs));
-        delay.setOnFinished(e -> play(path));
+        pendingDelays.add(delay);
+        delay.setOnFinished(e -> {
+            pendingDelays.remove(delay);
+            play(path);
+        });
         delay.play();
+    }
+
+    /** หยุดเสียงเอฟเฟกต์ที่กำลังเล่นและที่รอหน่วงเวลาทั้งหมด (เพลงเมนูไม่ถูกแตะ) ใช้ตอนออกจากแมตช์กลางคัน */
+    public static void stopEffects() {
+        for (PauseTransition d : new ArrayList<>(pendingDelays)) d.stop();
+        pendingDelays.clear();
+        for (MediaPlayer p : new ArrayList<>(activeEffects)) {
+            p.stop();
+            p.dispose();
+        }
+        activeEffects.clear();
     }
 
     private static Media loadMedia(String path) {

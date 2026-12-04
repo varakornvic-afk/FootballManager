@@ -60,4 +60,14 @@ final class TacticHints {
         if (sb.length() > 0) sb.append(", ");
         sb.append(text);
     }
+
+    /** คำอธิบายสั้น ๆ ของ Stance สำหรับ Tooltip */
+    static String forStance(Stance stance) {
+        if (stance == null) return "";
+        return switch (stance) {
+            case NORMAL -> "สมดุล ไม่เพิ่มไม่ลดการบุกหรือการรับ";
+            case PARK_THE_BUS -> "ถอยตั้งรับ เสียประตูยากขึ้น แต่โอกาสบุกน้อยลง";
+            case ALL_OUT_ATTACK -> "บุกหมดตัว เพิ่มโอกาสบุก แต่เปิดช่องให้เสียประตูง่ายขึ้น";
+        };
+    }
 }

@@ -77,6 +77,8 @@ class football.ui.MatchController {
 - TeamSetup homeOriginalSetup
 - Match currentMatch
 - UiTimer liveTimer
+- List<UiTimer> pendingTimers
+- boolean matchInProgress
 - int currentEventIndex
 - boolean isSecondHalfRunning
 - List<MatchEvent> h1Events
@@ -94,6 +96,9 @@ class football.ui.MatchController {
 - void recordSubbedOut(List<Player>,List<Player>)
 - void restoreStamina(TeamSetup)
 + void stop()
++ boolean isMatchInProgress()
++ boolean confirmLeaveMatch()
+- UiTimer newPendingTimer(int,Runnable)
 + void runMatchSimulation()
 - void handleHalfTime()
 - void handleFullTime()
@@ -153,10 +158,12 @@ class football.ui.PopupManager {
 - Stage parent
 - Supplier<UiTimer> liveTimerSupplier
 - List<EventPopupDialog> openPopups
+- List<UiTimer> autoCloseTimers
 + <<Create>> PopupManager(Stage,Supplier<UiTimer>)
 + void showPopup(GameEvent,boolean)
 + void showEventPopupAndWait(GameEvent,boolean,boolean)
 + void closeCurrentPopup()
++ void cancelAll()
 }
 
 class football.logic.Match

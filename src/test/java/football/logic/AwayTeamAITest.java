@@ -11,8 +11,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AwayTeamAITest {
 
+    /** แผนเหย้าที่ใช้ในเทสต์ทั่วไป: Counter เท่ากับแผน AI จึงไม่มีใครชนะทาง */
+    private static final Tactic HOME_TACTIC = new CounterAttack();
+
     private static final List<Position> OUTFIELD_POSITIONS = Arrays.stream(Position.values())
-            .filter(p -> p != Position.GK)
+            .filter(p -> p != Position.GOALKEEPER)
             .toList();
 
     // ตัวช่วยสร้างข้อมูลทดสอบ
@@ -63,6 +66,10 @@ class AwayTeamAITest {
         return TeamSetup.create(new CounterAttack(), formation, Stance.NORMAL, starters, bench);
     }
 
+    private static TeamSetup setupWith(Tactic tactic, Formation formation, Stance stance) {
+        return TeamSetup.create(tactic, formation, stance, lineup(keeper("GK", 8), field()), bench());
+    }
+
     private static int subsMade(TeamSetup before, TeamSetup after) {
         return SubstitutionDetector.detect(before.getStarters(), after.getStarters(), false).size();
     }
@@ -75,7 +82,7 @@ class AwayTeamAITest {
         for (int i = 0; i < 5; i++) field.get(i).setStamina(1); // เหนื่อย 5 คน
         TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), bench());
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 0, 0, 3);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 3);
 
         assertEquals(3, subsMade(away, result));
     }
@@ -86,7 +93,7 @@ class AwayTeamAITest {
         for (int i = 0; i < 5; i++) field.get(i).setStamina(1);
         TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), bench());
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 0, 0, 0);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 0);
 
         assertEquals(0, subsMade(away, result));
     }
@@ -95,7 +102,7 @@ class AwayTeamAITest {
     void noSubsWhenNobodyIsTired() {
         TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field()), bench());
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 0, 0, 3);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 3);
 
         assertEquals(0, subsMade(away, result));
     }
@@ -108,7 +115,7 @@ class AwayTeamAITest {
         field.get(2).setStamina(1);
         TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), bench());
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 0, 0, 1);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 1);
 
         assertFalse(result.getStarters().contains(field.get(1)));
         assertTrue(result.getStarters().contains(field.get(0)));
@@ -123,46 +130,82 @@ class AwayTeamAITest {
         Player benchGk = bench.get(0);
         TeamSetup away = setup(new Formation442(), lineup(oldGk, field()), bench);
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 0, 0, 3);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 3);
 
         assertTrue(result.getStarters().contains(benchGk));
         assertFalse(result.getStarters().contains(oldGk));
         long keepers = result.getStarters().stream()
-                .filter(p -> p.getPosition() == Position.GK).count();
+                .filter(p -> p.getPosition() == Position.GOALKEEPER).count();
         assertEquals(1, keepers);
     }
 
     // ปรับแผนตามสกอร์
 
     @Test
-    void losingTeamGoesAllOutAttackWith433() {
+    void losingTeamGoesAllOutAttack() {
         TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field()), bench());
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 2, 0, 3);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 2, 0, 3);
 
         assertEquals(Stance.ALL_OUT_ATTACK, result.getStance());
-        assertInstanceOf(Formation433.class, result.getFormation());
     }
 
     @Test
-    void winningTeamParksTheBusWith442() {
+    void winningTeamParksTheBus() {
         TeamSetup away = setup(new Formation433(), lineup(keeper("GK", 8), field()), bench());
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 0, 2, 3);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 2, 3);
 
         assertEquals(Stance.PARK_THE_BUS, result.getStance());
-        assertInstanceOf(Formation442.class, result.getFormation());
     }
 
     @Test
-    void drawKeepsFormationAndNormalStance() {
-        Formation original = new Formation532();
-        TeamSetup away = setup(original, lineup(keeper("GK", 8), field()), bench());
+    void drawGivesNormalStance() {
+        TeamSetup away = setup(new Formation532(), lineup(keeper("GK", 8), field()), bench());
 
-        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, 1, 1, 3);
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 1, 1, 3);
 
         assertEquals(Stance.NORMAL, result.getStance());
-        assertSame(original, result.getFormation());
+    }
+
+    // ฟอร์เมชันตามแผน
+
+    @Test
+    void formationIsTheSpecialistOneWhenAiTacticBeatsHomeTactic() {
+        // Counter ชนะ Possession => 5-3-2, Possession ชนะ Wide => 4-3-3, Wide ชนะ Counter => 3-4-3
+        assertInstanceOf(Formation532.class, AwayTeamAI.formationFor(new CounterAttack(), new Possession()));
+        assertInstanceOf(Formation433.class, AwayTeamAI.formationFor(new Possession(), new WidePlay()));
+        assertInstanceOf(Formation343.class, AwayTeamAI.formationFor(new WidePlay(), new CounterAttack()));
+    }
+
+    @Test
+    void formationIs442WhenAiTacticDoesNotBeatHomeTactic() {
+        Tactic[] all = {new CounterAttack(), new Possession(), new WidePlay()};
+        for (Tactic ai : all) {
+            for (Tactic home : all) {
+                if (!ai.beats(home)) {
+                    assertInstanceOf(Formation442.class, AwayTeamAI.formationFor(ai, home));
+                }
+            }
+        }
+    }
+
+    @Test
+    void halftimeAppliesTheFormationFromTheMatchup() {
+        TeamSetup away = setupWith(new CounterAttack(), new Formation442(), Stance.NORMAL);
+
+        assertInstanceOf(Formation532.class, AwayTeamAI.adaptAtHalftime(away, new Possession(), 0, 0, 3).getFormation());
+        assertInstanceOf(Formation442.class, AwayTeamAI.adaptAtHalftime(away, new WidePlay(), 0, 0, 3).getFormation());
+    }
+
+    @Test
+    void stanceStillFollowsTheScoreWhenFormationFollowsTheMatchup() {
+        TeamSetup away = setupWith(new CounterAttack(), new Formation442(), Stance.NORMAL);
+
+        TeamSetup trailing = AwayTeamAI.adaptAtHalftime(away, new Possession(), 2, 0, 3);
+
+        assertEquals(Stance.ALL_OUT_ATTACK, trailing.getStance());
+        assertInstanceOf(Formation532.class, trailing.getFormation());
     }
 
     // เปลี่ยนตัวตอนโดนใบเหลือง
@@ -175,7 +218,7 @@ class AwayTeamAITest {
         Player replacement = AwayTeamAI.findCardReplacement(away, field.get(0));
 
         assertNotNull(replacement);
-        assertNotEquals(Position.GK, replacement.getPosition());
+        assertNotEquals(Position.GOALKEEPER, replacement.getPosition());
     }
 
     @Test
@@ -220,7 +263,7 @@ class AwayTeamAITest {
         // สำรองเหลือ 4 คนหลังเปลี่ยนตัวตอนโดนใบเหลือง
         TeamSetup afterCardSub = AwayTeamAI.applySubstitution(away, field.get(0), bench.get(1));
 
-        assertDoesNotThrow(() -> AwayTeamAI.adaptAtHalftime(afterCardSub, 0, 1, 2));
+        assertDoesNotThrow(() -> AwayTeamAI.adaptAtHalftime(afterCardSub, HOME_TACTIC, 0, 1, 2));
     }
 
     @Test
@@ -229,7 +272,7 @@ class AwayTeamAITest {
         TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), bench());
         TeamSetup tenMen = away.withoutPlayer(field.get(0));
 
-        TeamSetup result = assertDoesNotThrow(() -> AwayTeamAI.adaptAtHalftime(tenMen, 2, 0, 3));
+        TeamSetup result = assertDoesNotThrow(() -> AwayTeamAI.adaptAtHalftime(tenMen, HOME_TACTIC, 2, 0, 3));
 
         assertEquals(10, result.getStarters().size());
     }

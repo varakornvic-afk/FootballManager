@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TeamSetupWithoutPlayerTest {
 
     private static final List<Position> OUTFIELD_POSITIONS = Arrays.stream(Position.values())
-            .filter(p -> p != Position.GK)
+            .filter(p -> p != Position.GOALKEEPER)
             .toList();
 
     private static Player outfield(String name, int index) {

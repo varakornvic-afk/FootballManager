@@ -12,22 +12,22 @@ public final class AwayTeamAI {
     private AwayTeamAI() {}
 
     /**
+     * @param homeTactic แผนของทีมเหย้า ใช้ดูว่าแผนของ AI ชนะทางหรือไม่
      * @param subsRemaining โควตาเปลี่ยนตัวที่เหลือของทีมเยือน (3 - subsUsed) ห้ามเปลี่ยนเกินนี้
      */
-    public static TeamSetup adaptAtHalftime(TeamSetup currentAway, int homeGoals, int awayGoals, int subsRemaining) {
+    public static TeamSetup adaptAtHalftime(TeamSetup currentAway, Tactic homeTactic,
+                                            int homeGoals, int awayGoals, int subsRemaining) {
+        // ท่าทีดูตามสกอร์: ตามอยู่บุกหมดตัว นำอยู่จอดรถบัส เสมอเล่นปกติ
         Stance newStance;
-        Formation newForm;
-
         if (awayGoals < homeGoals) {
             newStance = Stance.ALL_OUT_ATTACK;
-            newForm = new Formation433();
         } else if (awayGoals > homeGoals) {
             newStance = Stance.PARK_THE_BUS;
-            newForm = new Formation442();
         } else {
             newStance = Stance.NORMAL;
-            newForm = currentAway.getFormation();
         }
+        // ฟอร์เมชันดูตามแผน: ถ้าแผนชนะทางทีมเหย้าใช้ฟอร์เมชันที่ถนัดแผนตัวเอง ไม่งั้นกลับมา 4-4-2
+        Formation newForm = formationFor(currentAway.getTactic(), homeTactic);
 
         // ใช้ withFormation/withStance แทน create() เพื่อให้ใช้ได้แม้สำรองเหลือ < 5 หรือตัวจริงเหลือ < 11 (หลังเปลี่ยนตัว/ใบแดง)
         TeamSetup result = currentAway.withFormation(newForm).withStance(newStance);
@@ -40,12 +40,12 @@ public final class AwayTeamAI {
         for (Player starter : byTiredness) {
             if (subsMade >= subsRemaining) break;
 
-            boolean isGK = starter instanceof GoalKeeper || starter.getPosition() == Position.GK;
+            boolean isGK = starter instanceof GoalKeeper || starter.getPosition() == Position.GOALKEEPER;
             int fatigueThreshold = isGK ? 1 : 2;
 
             if (starter.getStamina() <= fatigueThreshold) {
                 for (Player sub : result.getBench()) {
-                    boolean subIsGK = sub instanceof GoalKeeper || sub.getPosition() == Position.GK;
+                    boolean subIsGK = sub instanceof GoalKeeper || sub.getPosition() == Position.GOALKEEPER;
                     if (isGK == subIsGK && sub.getStamina() > fatigueThreshold) {
                         result = result.withSubstitution(starter, sub);
                         subsMade++;
@@ -58,6 +58,18 @@ public final class AwayTeamAI {
         return result;
     }
 
+    /** ฟอร์เมชันที่ AI เลือกตอนพักครึ่ง: ชนะทางแผนเหย้า = ฟอร์เมชันที่เหมาะกับแผนตัวเองที่สุด, ไม่ชนะทาง = 4-4-2 */
+    static Formation formationFor(Tactic awayTactic, Tactic homeTactic) {
+        Formation fallback = new Formation442();
+        if (!awayTactic.beats(homeTactic)) return fallback;
+
+        Formation best = fallback;
+        for (Formation f : new Formation[]{new Formation433(), new Formation343(), new Formation532()}) {
+            if (f.fitFor(awayTactic) > best.fitFor(awayTactic)) best = f;
+        }
+        return best;
+    }
+
     /**
      * หาตัวสำรองคนแรกที่ตำแหน่งประเภทเดียวกัน (GK ↔ GK) ไว้แทนผู้เล่นที่โดนใบเหลือง
      * คืน null ถ้าไม่มีตัวสำรองที่เหมาะ หรือผู้เล่นคนนั้นไม่ได้อยู่ในสนามแล้ว
@@ -66,11 +78,11 @@ public final class AwayTeamAI {
         if (!away.getStarters().contains(carded)) {
             return null;
         }
-        boolean isGK = carded.getPosition() == Position.GK || carded instanceof GoalKeeper;
+        boolean isGK = carded.getPosition() == Position.GOALKEEPER || carded instanceof GoalKeeper;
 
         for (int i = 0; i < away.getBench().size(); i++) {
             Player sub = away.getBench().get(i);
-            boolean subIsGK = sub.getPosition() == Position.GK || sub instanceof GoalKeeper;
+            boolean subIsGK = sub.getPosition() == Position.GOALKEEPER || sub instanceof GoalKeeper;
 
             if (isGK == subIsGK) {
                 return sub;

@@ -6,7 +6,8 @@ import football.model.*;
 
 /**
  * ปรับความเหนื่อย (stamina) ของผู้เล่นตามเหตุการณ์ในแมตช์
- * เช่น ผู้เล่นที่ทำเหตุการณ์ ผู้เล่นสนามทั้งสองทีมทุก 20 นาที และการนับเซฟของผู้รักษาประตู
+ * เช่น ผู้เล่นที่ทำเหตุการณ์ และผู้เล่นสนามทั้งสองทีมทุก 20 นาที
+ * (การนับเซฟของ GK ทำใน MatchEngine ตอนสร้างเหตุการณ์ เพื่อไม่ให้นับซ้ำ)
  */
 public final class StaminaManager {
 
@@ -21,29 +22,9 @@ public final class StaminaManager {
             reduceOutfieldStamina(awayTeamSetup);
         }
 
-        String descLower = ev.getDescription().toLowerCase();
-        boolean isSaveEvent = ev.getEventType() == MatchEvent.EventType.SAVE || descLower.contains("save") || descLower.contains("saved");
-
-        if (isSaveEvent) {
-            boolean isAttackingHome = ev.getTeamName() != null && ev.getTeamName().toLowerCase().contains("home");
-            TeamSetup defendingTeam = isAttackingHome ? awayTeamSetup : homeTeamSetup;
-
-            if (defendingTeam != null && defendingTeam.getStarters() != null) {
-                for (Player p : defendingTeam.getStarters()) {
-                    if (p instanceof GoalKeeper) {
-                        ((GoalKeeper) p).onSaveInGame();
-                        break;
-                    } else if (p.getPosition() == Position.GK) {
-                        if (p.getStamina() > 0) p.setStamina(p.getStamina() - 1);
-                        break;
-                    }
-                }
-            }
-        }
-
         Player activePlayer = ev.getPlayer();
         if (activePlayer != null && activePlayer.getStamina() > 0) {
-            boolean isGK = activePlayer instanceof GoalKeeper || activePlayer.getPosition() == Position.GK;
+            boolean isGK = activePlayer instanceof GoalKeeper || activePlayer.getPosition() == Position.GOALKEEPER;
             if (!isGK) {
                 activePlayer.setStamina(activePlayer.getStamina() - 1);
             }
@@ -53,7 +34,7 @@ public final class StaminaManager {
     private static void reduceOutfieldStamina(TeamSetup team) {
         if (team != null && team.getStarters() != null) {
             for (Player p : team.getStarters()) {
-                boolean isGK = p.getPosition() == Position.GK || p instanceof GoalKeeper;
+                boolean isGK = p.getPosition() == Position.GOALKEEPER || p instanceof GoalKeeper;
                 if (!isGK && p.getStamina() > 0) {
                     p.setStamina(p.getStamina() - 1);
                 }

@@ -53,7 +53,7 @@ public class PlayerRepository {
                     int shoot = Integer.parseInt(parts[6].trim());
                     int defense = Integer.parseInt(parts[7].trim());
 
-                    if (position == Position.GK) {
+                    if (position == Position.GOALKEEPER) {
                         int saving = (parts.length >= 9 && !parts[8].trim().isEmpty())
                                 ? Integer.parseInt(parts[8].trim())
                                 : 0;

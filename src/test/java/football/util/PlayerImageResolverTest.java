@@ -14,12 +14,12 @@ class PlayerImageResolverTest {
 
     @Test
     void knownPlayerGetsTheirOwnPicture() {
-        assertEquals("/image/Player/Albar.jpg", PlayerImageResolver.getPlayerImagePath("Albar"));
+        assertEquals("/image/Player/Ramas.jpg", PlayerImageResolver.getPlayerImagePath("Ramas"));
     }
 
     @Test
     void nameIsTrimmedBeforeLookingUpTheFile() {
-        assertEquals("/image/Player/Albar.jpg", PlayerImageResolver.getPlayerImagePath("  Albar "));
+        assertEquals("/image/Player/Ramas.jpg", PlayerImageResolver.getPlayerImagePath("  Ramas "));
     }
 
     @Test

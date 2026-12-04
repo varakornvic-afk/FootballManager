@@ -60,7 +60,7 @@ public class Player {
     }
 
     private static Position requireOutfield(Position position) {
-        if (position == Position.GK) {
+        if (position == Position.GOALKEEPER) {
             throw new IllegalArgumentException("use GoalKeeper for position GK");
         }
         return position;

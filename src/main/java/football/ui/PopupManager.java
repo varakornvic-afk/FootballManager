@@ -13,6 +13,7 @@ public class PopupManager {
     private final Stage parent;
     private final Supplier<UiTimer> liveTimerSupplier;
     private final List<EventPopupDialog> openPopups = new ArrayList<>();
+    private final List<UiTimer> autoCloseTimers = new ArrayList<>();
 
     public PopupManager(Stage parent, Supplier<UiTimer> liveTimerSupplier) {
         this.parent = parent;
@@ -38,6 +39,8 @@ public class PopupManager {
             }
         });
         autoCloseTimer.setRepeats(false);
+        autoCloseTimers.removeIf(t -> !t.isRunning());
+        autoCloseTimers.add(autoCloseTimer);
         autoCloseTimer.start();
 
         showPopup(event, isHome);
@@ -48,5 +51,12 @@ public class PopupManager {
             dialog.close();
         }
         openPopups.clear();
+    }
+
+    /** ยกเลิกการปิดอัตโนมัติที่รออยู่ แล้วปิดป๊อปอัปที่เปิดค้างทั้งหมด (ใช้ตอนออกจากแมตช์) */
+    public void cancelAll() {
+        for (UiTimer t : new ArrayList<>(autoCloseTimers)) t.stop();
+        autoCloseTimers.clear();
+        closeCurrentPopup();
     }
 }

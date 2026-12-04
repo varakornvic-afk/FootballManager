@@ -13,7 +13,7 @@ class SubstitutionDetectorTest {
 
     private static Player player(String name) {
         Position outfield = Arrays.stream(Position.values())
-                .filter(p -> p != Position.GK)
+                .filter(p -> p != Position.GOALKEEPER)
                 .findFirst().orElseThrow();
         // 4+4+4+5+4+3 = 24
         return new Player(name, outfield, 4, 4, 4, 5, 4, 3);

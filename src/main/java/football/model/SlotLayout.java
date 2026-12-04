@@ -35,7 +35,7 @@ public final class SlotLayout {
     }
 
     public int count(Position position) {
-        return position == Position.GK ? 1 : counts.get(position);
+        return position == Position.GOALKEEPER ? 1 : counts.get(position);
     }
 
     @Override

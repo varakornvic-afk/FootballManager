@@ -3,95 +3,60 @@ package football.logic;
 import football.model.*;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-import static football.model.Position.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** เช็กการสร้างทีมเยือนแบบสุ่ม: เริ่มที่ 4-4-2, ตัวจริงครบ 11 คนมี GK 1 คน, สำรอง 5 คน, ไม่มีคนซ้ำ */
 class TeamSetupFactoryTest {
 
-    private static Player gk(String name) {
-        return new GoalKeeper(name, 4, 4, 4, 3, 3, 3, 3);
-    }
-
-    private static Player outfield(String name, Position position) {
-        return new Player(name, position, 4, 4, 4, 4, 4, 4);
-    }
-
-    private static List<Player> starters() {
-        return new ArrayList<>(List.of(
-                gk("GK1"),
-                outfield("CB1", CENTER_BACK), outfield("CB2", CENTER_BACK),
-                outfield("FB1", FULLBACK), outfield("FB2", FULLBACK),
-                outfield("MF1", MIDFIELD), outfield("MF2", MIDFIELD),
-                outfield("MW1", MIDWING), outfield("MW2", MIDWING),
-                outfield("ST1", STRIKER), outfield("ST2", STRIKER)));
-    }
-
-    private static List<Player> bench() {
-        return new ArrayList<>(List.of(
-                gk("GK2"), outfield("BCB", CENTER_BACK), outfield("BMF", MIDFIELD),
-                outfield("BFW", FRONTWING), outfield("BST", STRIKER)));
-    }
-
     @Test
-    void tacticNameSelectsTheMatchingTactic() {
-        assertInstanceOf(Possession.class,
-                TeamSetupFactory.createHome("Possession", "4-4-2", starters(), bench()).getTactic());
-        assertInstanceOf(WidePlay.class,
-                TeamSetupFactory.createHome("Wide Play", "4-4-2", starters(), bench()).getTactic());
-        assertInstanceOf(CounterAttack.class,
-                TeamSetupFactory.createHome("Counter Attack", "4-4-2", starters(), bench()).getTactic());
-    }
-
-    @Test
-    void unknownTacticFallsBackToCounterAttack() {
-        assertInstanceOf(CounterAttack.class,
-                TeamSetupFactory.createHome(null, "4-4-2", starters(), bench()).getTactic());
-        assertInstanceOf(CounterAttack.class,
-                TeamSetupFactory.createHome("???", "4-4-2", starters(), bench()).getTactic());
-    }
-
-    @Test
-    void formationNameSelectsTheMatchingFormation() {
-        assertInstanceOf(Formation433.class,
-                TeamSetupFactory.createHome("Possession", "4-3-3", starters(), bench()).getFormation());
-        assertInstanceOf(Formation343.class,
-                TeamSetupFactory.createHome("Possession", "3-4-3", starters(), bench()).getFormation());
-        assertInstanceOf(Formation532.class,
-                TeamSetupFactory.createHome("Possession", "5-3-2", starters(), bench()).getFormation());
-        assertInstanceOf(Formation442.class,
-                TeamSetupFactory.createHome("Possession", "4-4-2", starters(), bench()).getFormation());
-    }
-
-    @Test
-    void unknownFormationFallsBackTo442() {
-        assertInstanceOf(Formation442.class,
-                TeamSetupFactory.createHome("Possession", null, starters(), bench()).getFormation());
-    }
-
-    @Test
-    void homeTeamStartsWithNormalStanceAndGivenPlayers() {
-        List<Player> starters = starters();
-        List<Player> bench = bench();
-
-        TeamSetup home = TeamSetupFactory.createHome("Possession", "4-4-2", starters, bench);
-
-        assertEquals(Stance.NORMAL, home.getStance());
-        assertEquals(starters, home.getStarters());
-        assertEquals(bench, home.getBench());
-    }
-
-    @Test
-    void randomAwayTeamAlwaysHasOneKeeperElevenStartersAndFiveDistinctSubs() {
-        for (int i = 0; i < 200; i++) {
+    void awayTeamStartsIn442WithAValidSquad() {
+        for (int run = 0; run < 100; run++) {
             TeamSetup away = TeamSetupFactory.createRandomAway();
 
+            assertInstanceOf(Formation442.class, away.getFormation());
             assertEquals(11, away.getStarters().size());
+            assertEquals(1, away.getStarters().stream().filter(p -> p.getPosition() == Position.GOALKEEPER).count());
             assertEquals(5, away.getBench().size());
-            assertEquals(1, away.getStarters().stream().filter(p -> p.getPosition() == GK).count());
-            assertTrue(away.getStarters().stream().noneMatch(away.getBench()::contains));
+
+            Set<Player> everyone = new HashSet<>(away.getStarters());
+            everyone.addAll(away.getBench());
+            assertEquals(16, everyone.size(), "no player twice");
+        }
+    }
+
+    @Test
+    void awayLineupIsRandomAcrossGames() {
+        Set<String> lineups = new HashSet<>();
+        for (int run = 0; run < 50; run++) {
+            StringBuilder key = new StringBuilder();
+            for (Player p : TeamSetupFactory.createRandomAway().getStarters()) key.append(p.getName()).append(',');
+            lineups.add(key.toString());
+        }
+        assertTrue(lineups.size() > 10, "lineups should differ between games");
+    }
+
+    @Test
+    void awayTacticAndStanceAreRandomAcrossGames() {
+        Set<String> tactics = new HashSet<>();
+        Set<Stance> stances = new HashSet<>();
+        for (int run = 0; run < 200; run++) {
+            TeamSetup away = TeamSetupFactory.createRandomAway();
+            tactics.add(away.getTactic().getName());
+            stances.add(away.getStance());
+        }
+        assertEquals(3, tactics.size());
+        assertEquals(3, stances.size());
+    }
+
+    @Test
+    void awayStartersFillEveryPositionSlotOf442() {
+        for (int run = 0; run < 100; run++) {
+            TeamSetup away = TeamSetupFactory.createRandomAway();
+            // ลงตรงตำแหน่งทั้งหมด จึงไม่โดนโทษลงผิดตำแหน่ง
+            assertEquals(0.0, TacticalEdge.outOfPositionPenalty(away), 1e-9,
+                    "random away lineup should have natural players in every slot");
         }
     }
 }

@@ -59,6 +59,7 @@ class football.ui.SoundManager {
 + {static} double SOFT_VOLUME
 - {static} Map<String,Media> mediaCache
 - {static} Set<MediaPlayer> activeEffects
+- {static} Set<PauseTransition> pendingDelays
 - {static} List<Runnable> muteListeners
 - {static} MediaPlayer menuPlayer
 - {static} boolean menuWanted
@@ -72,6 +73,7 @@ class football.ui.SoundManager {
 + {static} void play(String)
 + {static} void play(String,double)
 + {static} void playAfter(String,int)
++ {static} void stopEffects()
 - {static} Media loadMedia(String)
 }
 

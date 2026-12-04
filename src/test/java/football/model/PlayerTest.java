@@ -47,13 +47,13 @@ class PlayerTest {
     @Test
     void outfieldPlayerCannotUseGkPosition() {
         assertThrows(IllegalArgumentException.class,
-                () -> new Player("A", Position.GK, 4, 4, 4, 4, 4, 4));
+                () -> new Player("A", Position.GOALKEEPER, 4, 4, 4, 4, 4, 4));
     }
 
     @Test
     void goalKeeperKeepsValuesAndIsGk() {
         GoalKeeper gk = new GoalKeeper("Keeper", 3, 3, 3, 3, 3, 3, 6);
-        assertEquals(Position.GK, gk.getPosition());
+        assertEquals(Position.GOALKEEPER, gk.getPosition());
         assertEquals(6, gk.getSaving());
         assertEquals(3, gk.getStamina());
     }

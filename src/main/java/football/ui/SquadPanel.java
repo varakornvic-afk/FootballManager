@@ -40,7 +40,7 @@ public class SquadPanel extends ImageBackgroundPanel {
 
     /** ชื่อย่อตำแหน่งสำหรับแสดงในลิสต์ (ไม่แตะ enum Position จึงไม่กระทบตรรกะเกม) */
     private static final Map<String, String> POSITION_ABBR = Map.of(
-            "[GK]", "[GK]",
+            "[GOALKEEPER]", "[GK]",
             "[CENTER_BACK]", "[CB]",
             "[FULLBACK]", "[FB]",
             "[MIDFIELD]", "[MF]",
@@ -146,7 +146,7 @@ public class SquadPanel extends ImageBackgroundPanel {
         List<Player> all = PlayerRepository.loadPlayersFromCSV("players.csv");
         List<Player> gks = new ArrayList<>(), outfields = new ArrayList<>();
         for (Player p : all) {
-            if (p.getPosition() == Position.GK) gks.add(p);
+            if (p.getPosition() == Position.GOALKEEPER) gks.add(p);
             else outfields.add(p);
         }
         Collections.shuffle(gks); Collections.shuffle(outfields);
@@ -212,7 +212,7 @@ public class SquadPanel extends ImageBackgroundPanel {
 
         List<Player> gks = new ArrayList<>(), outfields = new ArrayList<>();
         for (Player p : all) {
-            if (p.getPosition() == Position.GK) gks.add(p); else outfields.add(p);
+            if (p.getPosition() == Position.GOALKEEPER) gks.add(p); else outfields.add(p);
         }
         if (gks.isEmpty()) return;
 

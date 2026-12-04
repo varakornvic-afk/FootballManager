@@ -5,7 +5,7 @@ package football.model;
  * ใช้คำนวณระยะห่างเมื่อผู้เล่นลงผิดตำแหน่ง
  */
 public enum Position {
-    GK(0, false),
+    GOALKEEPER(0, false),
     CENTER_BACK(1, false),
     FULLBACK(1, true),
     MIDFIELD(2, false),
@@ -13,7 +13,7 @@ public enum Position {
     STRIKER(3, false),
     FRONTWING(3, true);
 
-    private final int line;     // 0 = GK, 1 = back, 2 = middle, 3 = front
+    private final int line;     // 0 = GOALKEEPER, 1 = back, 2 = middle, 3 = front
     private final boolean wide; // true = ริม, false = กลาง
 
     Position(int line, boolean wide) {
@@ -21,13 +21,13 @@ public enum Position {
         this.wide = wide;
     }
 
-    /** ระยะห่าง = ต่างกันกี่แถว + (ต่างริม/กลางไหม 1 หรือ 0) GK เทียบได้กับ GK เท่านั้น */
+    /** ระยะห่าง = ต่างกันกี่แถว + (ต่างริม/กลางไหม 1 หรือ 0) GOALKEEPER เทียบได้กับ GOALKEEPER เท่านั้น */
     public int distanceTo(Position other) {
-        if (this == GK || other == GK) {
+        if (this == GOALKEEPER || other == GOALKEEPER) {
             if (this == other) {
                 return 0;
             }
-            throw new IllegalArgumentException("GK cannot be compared with outfield positions");
+            throw new IllegalArgumentException("GOALKEEPER cannot be compared with outfield positions");
         }
         return Math.abs(line - other.line) + (wide == other.wide ? 0 : 1);
     }

@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MatchEngineRedCardTest {
 
     private static final List<Position> OUTFIELD_POSITIONS = Arrays.stream(Position.values())
-            .filter(p -> p != Position.GK)
+            .filter(p -> p != Position.GOALKEEPER)
             .toList();
 
     private static TeamSetup team(String prefix) {
@@ -45,7 +45,7 @@ class MatchEngineRedCardTest {
             for (MatchEvent ev : engine.generateHalfEvents(1, 45, home, away)) {
                 if (ev.getEventType() == MatchEvent.EventType.RED_CARD) {
                     redCards++;
-                    assertNotEquals(Position.GK, ev.getPlayer().getPosition(),
+                    assertNotEquals(Position.GOALKEEPER, ev.getPlayer().getPosition(),
                             "GK got a red card with seed " + seed);
                 }
             }

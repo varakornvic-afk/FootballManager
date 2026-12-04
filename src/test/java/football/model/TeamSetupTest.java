@@ -66,7 +66,6 @@ class TeamSetupTest {
         TeamSetup s = setup(lineup(), bench());
         for (Player p : s.getStarters()) {
             assertEquals(p.getPosition(), s.assignedPosition(p));
-            assertEquals(4.0, s.effectiveValue(p, 4), 1e-9);
         }
     }
 
@@ -77,25 +76,6 @@ class TeamSetupTest {
         TeamSetup s = setup(l, bench());
         Player fw = find(l, "FW1");
         assertEquals(STRIKER, s.assignedPosition(fw));
-        assertEquals(3.6, s.effectiveValue(fw, 4), 1e-9); // ระยะ 1 -> x0.9
-    }
-
-    @Test
-    void parkTheBusPutsBestShooterUpFront() {
-        List<Player> l = lineup();
-        l.set(10, new Player("ST2", STRIKER, 4, 4, 4, 3, 6, 3));
-        TeamSetup s = setup(l, bench()).withStance(Stance.PARK_THE_BUS);
-        assertEquals(STRIKER, s.assignedPosition(find(l, "ST2")));
-        assertEquals(MIDFIELD, s.assignedPosition(find(l, "ST1")));
-    }
-
-    @Test
-    void allOutAttackKeepsBestDefenderAsLoneCenterBack() {
-        List<Player> l = lineup();
-        l.set(2, new Player("CB2", CENTER_BACK, 4, 3, 3, 3, 4, 7));
-        TeamSetup s = setup(l, bench()).withStance(Stance.ALL_OUT_ATTACK);
-        assertEquals(CENTER_BACK, s.assignedPosition(find(l, "CB2")));
-        assertNotEquals(CENTER_BACK, s.assignedPosition(find(l, "CB1")));
     }
 
     @Test
@@ -136,9 +116,7 @@ class TeamSetupTest {
     }
 
     @Test
-    void lowerStaminaTiresMoreAndFactorsAreOrdered() {
-        assertEquals(0.7, TeamSetup.fatigueFactor(1), 1e-9);
-        assertTrue(TeamSetup.fatigueFactor(2) < TeamSetup.fatigueFactor(8));
+    void positionFactorsAreOrderedByDistance() {
         assertEquals(1.0, TeamSetup.positionFactor(0), 1e-9);
         assertTrue(TeamSetup.positionFactor(1) > TeamSetup.positionFactor(2));
         assertTrue(TeamSetup.positionFactor(2) > TeamSetup.positionFactor(3));

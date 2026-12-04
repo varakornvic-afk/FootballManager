@@ -18,7 +18,7 @@ class MatchEngineTacticTest {
     private static final double EPS = 1e-9;
 
     private static final List<Position> OUTFIELD_POSITIONS = Arrays.stream(Position.values())
-            .filter(p -> p != Position.GK)
+            .filter(p -> p != Position.GOALKEEPER)
             .toList();
 
     // ค่าพลังรวม 24 เหมือนกันทุกแบบ (pace, passing, heading, stamina, shoot, defense)
@@ -221,8 +221,23 @@ class MatchEngineTacticTest {
     void anAverageTeamHasAnAverageDefenseBlock() {
         TeamSetup average = team("A", new CounterAttack(), Stance.NORMAL);
 
-        assertEquals(4.25, MatchEngine.defenseBlock(average), EPS);
+        // 0.4 x Defense เฉลี่ย + 0.6 x (Saving / 2) ของทีมทดสอบ
+        assertEquals(0.4 * 4 + MatchEngine.KEEPER_BLOCK_WEIGHT * (9 / 2.0), MatchEngine.defenseBlock(average), EPS);
         assertEquals(MatchEngine.NEUTRAL_BLOCK, MatchEngine.defenseBlock(average), 0.1);
+    }
+
+    @Test
+    void aTiredGoalkeeperMakesTheDefenseBlockWeaker() {
+        TeamSetup team = team("A", new CounterAttack(), Stance.NORMAL);
+        double fresh = MatchEngine.defenseBlock(team);
+
+        Player keeper = team.getStarters().stream()
+                .filter(p -> p.getPosition() == Position.GOALKEEPER).findFirst().orElseThrow();
+        keeper.setStamina(0);
+
+        // Saving 9 ที่หมดแรงใช้ได้แค่ GOALKEEPER_MIN_FACTOR ของค่าเดิม
+        double expectedLoss = MatchEngine.KEEPER_BLOCK_WEIGHT * (9 / 2.0) * (1 - Fatigue.GOALKEEPER_MIN_FACTOR);
+        assertEquals(fresh - expectedLoss, MatchEngine.defenseBlock(team), EPS);
     }
 
     @Test
@@ -333,7 +348,7 @@ class MatchEngineTacticTest {
         TeamSetup fresh = team("A", new CounterAttack(), Stance.NORMAL);
         TeamSetup tired = team("H", new CounterAttack(), Stance.NORMAL);
         for (Player p : tired.getStarters()) {
-            if (p.getPosition() != Position.GK) p.setStamina(0);
+            if (p.getPosition() != Position.GOALKEEPER) p.setStamina(0);
         }
 
         // หมดแรงทั้งทีม (0.7) => (0.7 - 1.0) x 0.10 = -3 จุด
@@ -417,7 +432,9 @@ class MatchEngineTacticTest {
         double possessionShoots = MatchEngine.shotConversionChance(possession, counter, possession.getStarters().get(1));
 
         // ตัวผู้ยิง/แนวรับเหมือนกัน ต่างกันแค่ผลชนะทาง (+3 จุด vs -3 จุด)
-        assertEquals(2 * MatchEngine.TACTIC_WIN_GOAL, counterShoots - possessionShoots, EPS);
+        // และ Possession ได้โบนัสกองหน้าที่ Defense 4 สูงกว่าค่ากลางเต็มเพดาน (Counter ได้ 0 เพราะแบ็ก Defense 4 = ค่ากลาง)
+        assertEquals(2 * MatchEngine.TACTIC_WIN_GOAL - MatchEngine.POSSESSION_FWD_DEFENSE_MAX,
+                counterShoots - possessionShoots, EPS);
     }
 
     // คู่ปะทะตามตำแหน่ง
@@ -428,12 +445,12 @@ class MatchEngineTacticTest {
         TeamSetup defender = teamOf("D", new CounterAttack(), f, Stance.NORMAL, lineup("D", f, Map.of()), defaultKeeper("D"));
         TeamSetup normal = teamOf("A", new CounterAttack(), f, Stance.NORMAL, lineup("A", f, Map.of()), defaultKeeper("A"));
         TeamSetup sharp = teamOf("B", new CounterAttack(), f, Stance.NORMAL,
-                lineup("B", f, Map.of(Position.STRIKER, stats(7, 3, 5, 1))), defaultKeeper("B"));
+                lineup("B", f, Map.of(Position.STRIKER, stats(7, 3, 4, 1))), defaultKeeper("B"));
 
-        // ST: Pace 7 / Heading 5 เทียบ CB 4 / 4 => ((3 + 1) / 2 - 0.5) = 1.5 แต้ม; ST ปกติ => -0.5 แต้ม
+        // ST: Pace 7 / Heading 4 เทียบ CB 4 / 4 => ((3 + 0) / 2 - 0.5) = 1.0 แต้ม; ST ปกติ => -0.5 แต้ม
         double diff = TacticalEdge.of(sharp, defender).duels() - TacticalEdge.of(normal, defender).duels();
 
-        assertEquals(2.0 * TacticalEdge.DUEL_SHARE_PER_POINT, diff, EPS);
+        assertEquals(1.5 * TacticalEdge.DUEL_SHARE_PER_POINT, diff, EPS);
     }
 
     @Test
@@ -509,6 +526,45 @@ class MatchEngineTacticTest {
         assertTrue(good > 0);
         assertTrue(good <= TacticalEdge.FIT_SHARE_MAX + EPS);
         assertTrue(bad < 0);
+    }
+
+    // GK ที่ Pace + Defense สูงออกมาตัดบอลได้
+
+    private static Player keeperWithSweep(String prefix, int pace, int defense) {
+        // เหลือแต้มเท่าไรใส่ Saving (ไม่เกิน 10) ที่เหลือใส่ Stamina ให้ผลรวมครบ 24
+        int rest = 24 - pace - defense - 3 - 2 - 1;
+        int saving = Math.min(10, rest - 1);
+        return new GoalKeeper(prefix + "GK", pace, 3, 2, rest - saving, 1, defense, saving);
+    }
+
+    @Test
+    void aSweepingKeeperGivesAnEdgeInAnyTactic() {
+        TeamSetup opponent = team("A", new CounterAttack(), Stance.NORMAL);
+        TeamSetup sweeper = teamWithKeeper("S", new CounterAttack(), keeperWithSweep("S", 3, 4)); // (3+4)/2 = 3.5
+
+        assertEquals(TacticalEdge.KEEPER_SWEEP_PER_POINT * (3.5 - TacticalEdge.NEUTRAL_KEEPER_SWEEP),
+                TacticalEdge.of(sweeper, opponent).keeperSweeping(), EPS);
+    }
+
+    @Test
+    void aSlowKeeperWhoDoesNotReadTheGameLosesShare() {
+        TeamSetup opponent = team("A", new CounterAttack(), Stance.NORMAL);
+        TeamSetup poor = teamWithKeeper("P", new CounterAttack(), keeperWithSweep("P", 1, 2)); // 1.5
+
+        assertEquals(-TacticalEdge.KEEPER_SWEEP_PER_POINT, TacticalEdge.of(poor, opponent).keeperSweeping(), EPS);
+    }
+
+    @Test
+    void anAverageKeeperIsNeutralForSweeping() {
+        TeamSetup opponent = team("A", new CounterAttack(), Stance.NORMAL);
+        assertEquals(0.0, TacticalEdge.of(team("D", new CounterAttack(), Stance.NORMAL), opponent).keeperSweeping(), EPS); // pace 2 def 3
+    }
+
+    @Test
+    void keeperSweepingIsCapped() {
+        TeamSetup opponent = team("A", new CounterAttack(), Stance.NORMAL);
+        TeamSetup extreme = teamWithKeeper("E", new CounterAttack(), keeperWithSweep("E", 6, 6));
+        assertEquals(TacticalEdge.KEEPER_SWEEP_MAX, TacticalEdge.of(extreme, opponent).keeperSweeping(), EPS);
     }
 
     // ค่าส่งของผู้รักษาประตูมีผลกับแผน Possession
@@ -786,7 +842,7 @@ class MatchEngineTacticTest {
                 if (ev.getEventType() != MatchEvent.EventType.GOAL && ev.getEventType() != MatchEvent.EventType.SAVE) continue;
                 if (ev.getPlayer() == null) continue;
                 allShots++;
-                if (ev.getPlayer().getPosition() == Position.GK) goalkeeperShots++;
+                if (ev.getPlayer().getPosition() == Position.GOALKEEPER) goalkeeperShots++;
             }
         }
 

@@ -8,7 +8,7 @@ class PositionTest {
     @Test
     void samePositionIsZero() {
         assertEquals(0, Position.MIDFIELD.distanceTo(Position.MIDFIELD));
-        assertEquals(0, Position.GK.distanceTo(Position.GK));
+        assertEquals(0, Position.GOALKEEPER.distanceTo(Position.GOALKEEPER));
     }
 
     @Test
@@ -32,8 +32,8 @@ class PositionTest {
     @Test
     void goalkeeperCannotBeComparedWithOutfield() {
         assertThrows(IllegalArgumentException.class,
-                () -> Position.GK.distanceTo(Position.STRIKER));
+                () -> Position.GOALKEEPER.distanceTo(Position.STRIKER));
         assertThrows(IllegalArgumentException.class,
-                () -> Position.STRIKER.distanceTo(Position.GK));
+                () -> Position.STRIKER.distanceTo(Position.GOALKEEPER));
     }
 }

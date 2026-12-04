@@ -51,15 +51,7 @@ class MatchTest {
         MatchHalfResult firstHalf = match.playFirstHalf();
         assertNotNull(firstHalf, "ควรมีผลลัพธ์ครึ่งแรก");
 
-        // 2. ตรวจสอบ Fatigue Logic ของ Domain Layer
-        Player sampleStarter = home.getStarters().get(1);
-        sampleStarter.setStamina(1); // จำลองว่านักเตะล้าจน Stamina เหลือ 1
-
-        double effectiveValWithFatigue = home.effectiveValue(sampleStarter, 4)
-                * TeamSetup.fatigueFactor(sampleStarter.getStamina());
-        assertTrue(effectiveValWithFatigue < 4.0, "ผู้เล่นที่มีค่า Stamina ต่ำจากความล้า ต้องมีค่าประสิทธิภาพรวมลดลง");
-
-        // 3. เล่นครึ่งหลัง
+        // 2. เล่นครึ่งหลัง
         MatchHalfResult secondHalf = match.playSecondHalf();
         assertNotNull(secondHalf, "ควรมีผลลัพธ์ครึ่งหลัง");
     }

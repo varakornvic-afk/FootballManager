@@ -27,6 +27,7 @@ public class MainFrame extends Application {
         matchPanel = new MatchPanel(
                 () -> matchController.runMatchSimulation(),
                 () -> {
+                    if (!matchController.confirmLeaveMatch()) return; // กำลังแข่งอยู่ ถามยืนยันก่อน
                     matchController.stop();
                     showCard(mainMenuPanel);
                 });

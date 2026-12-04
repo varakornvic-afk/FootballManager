@@ -50,11 +50,12 @@ class FatigueTest {
     }
 
     @Test
-    void goalkeepersNeverTire() {
+    void anExhaustedGoalkeeperPlaysAtTheGoalkeeperMinimumFactor() {
         GoalKeeper gk = new GoalKeeper("G", 3, 3, 3, 3, 3, 3, 6);
+        assertEquals(1.0, Fatigue.factor(gk), EPS);
         gk.setStamina(0);
 
-        assertEquals(1.0, Fatigue.factor(gk), EPS);
+        assertEquals(Fatigue.GOALKEEPER_MIN_FACTOR, Fatigue.factor(gk), EPS);
     }
 
     @Test

@@ -9,8 +9,6 @@ enum football.model.Stance {
 +  NORMAL
 +  PARK_THE_BUS
 +  ALL_OUT_ATTACK
-+ SlotLayout apply(SlotLayout)
-- {static} void requireAtLeastOne(int,String)
 }
 
 
@@ -103,25 +101,20 @@ class football.model.SlotLayout {
 class football.model.TeamSetup {
 + {static} int LINEUP_SIZE
 + {static} int MAX_SUBSTITUTIONS
-- {static} double FATIGUE_RATE
 - Tactic tactic
 - Formation formation
 - Stance stance
 - List<Player> starters
 - List<Player> bench
 - int substitutionsUsed
-- Set<Player> tired
 - Map<Player,Position> assignment
-- <<Create>> TeamSetup(Tactic,Formation,Stance,List<Player>,List<Player>,int,Set<Player>)
+- <<Create>> TeamSetup(Tactic,Formation,Stance,List<Player>,List<Player>,int)
 + {static} TeamSetup create(Tactic,Formation,Stance,List<Player>,List<Player>)
 - Map<Player,Position> assign()
-- {static} Player best(List<Player>,Position,ToIntFunction<Player>)
 - {static} Position closestFreeSlot(Player,Map<Position,Integer>)
 - {static} void place(Map<Player,Position>,Map<Position,Integer>,Player,Position)
 + {static} double positionFactor(int)
-+ {static} double fatigueFactor(int)
 + Position assignedPosition(Player)
-+ double effectiveValue(Player,int)
 + TeamSetup withFormation(Formation)
 + TeamSetup withStance(Stance)
 + TeamSetup withSubstitution(Player,Player)
@@ -149,10 +142,13 @@ interface football.model.Tactic {
 }
 
 class football.model.GoalKeeper {
++ {static} int MIN_SAVES_PER_STAMINA
++ {static} int STAMINA_FOR_FASTEST_TIRING
 - int saveCount
 + <<Create>> GoalKeeper(String,int,int,int,int,int,int,int)
 - {static} int checkSaving(int)
 + int getSaving()
++ int savesPerStamina()
 + void onSaveInGame()
 }
 
@@ -164,7 +160,7 @@ class football.model.Formation442 {
 }
 
 enum football.model.Position {
-+  GK
++  GOALKEEPER
 +  CENTER_BACK
 +  FULLBACK
 +  MIDFIELD
@@ -203,7 +199,6 @@ football.model.TeamSetup --> football.model.Stance
 football.model.TeamSetup ..> football.model.Position : assignment
 football.model.Formation --> football.model.SlotLayout : getSlots
 football.model.Formation ..> football.model.Tactic : fitFor
-football.model.Stance ..> football.model.SlotLayout : apply
 football.model.SlotLayout ..> football.model.Position
 football.model.Player --> football.model.Position
 football.model.Tactic ..> football.model.Player : fitScore

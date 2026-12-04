@@ -21,21 +21,24 @@ public final class TacticalEdge {
     static final double CONTROL_SHARE_PER_POINT = 0.01; // ต่อ 1 แต้ม control ที่เกิน/ขาดจากค่ากลาง
     static final int NEUTRAL_CONTROL = 5;
     static final double FORMATION_FIT_SHARE = 0.20;     // (fitFor - 1.0) x ค่านี้: 1.15 = +3, 1.05 = +1, 0.95 = -1 จุด
-    static final double FIT_SHARE_PER_POINT = 0.02;     // ต่อ 1 แต้ม fitScore ที่ตัวจริงดีกว่าตัวสำรอง
-    static final double FIT_SHARE_MAX = 0.04;
-    static final double STANCE_SHARE = 0.04;            // ALL_OUT_ATTACK +, PARK_THE_BUS -
+    static final double FIT_SHARE_PER_POINT = 0.04;     // ต่อ 1 แต้ม fitScore ที่ตัวจริงดีกว่าตัวสำรอง
+    static final double FIT_SHARE_MAX = 0.08;
+    static final double STANCE_SHARE = 0.08;            // ALL_OUT_ATTACK +, PARK_THE_BUS -
     static final double FATIGUE_SHARE = 0.10;           // x (ตัวคูณความล้าเฉลี่ย - 1.0): หมดแรงทั้งทีม (0.7) = -3 จุด
     static final double MAN_SHARE = 0.03;               // ต่อผู้เล่นที่ขาดจาก 11 คน (ใบแดง)
-    static final double OUT_OF_POSITION_SAME_GROUP = 0.005; // ลงผิดตำแหน่งแต่อยู่กลุ่มเดียวกัน (เช่น MF แทน MW)
-    static final double OUT_OF_POSITION_CROSS_GROUP = 0.01; // ลงข้ามกลุ่ม (เช่น ST แทน CB)
-    static final double OUT_OF_POSITION_MAX = 0.05;
+    static final double OUT_OF_POSITION_SAME_GROUP = 0.01; // ลงผิดตำแหน่งแต่อยู่กลุ่มเดียวกัน (เช่น MF แทน MW)
+    static final double OUT_OF_POSITION_CROSS_GROUP = 0.02; // ลงข้ามกลุ่ม (เช่น ST แทน CB)
+    static final double OUT_OF_POSITION_MAX = 0.10;
     static final double KEEPER_SHARE_PER_POINT = 0.01;  // ต่อ 1 แต้ม keeperFit ของผู้รักษาประตูตัวจริง (ตอนนี้มีผลกับ Possession)
     static final double KEEPER_SHARE_MAX = 0.03;
+    static final double KEEPER_SWEEP_PER_POINT = 0.02;  // ต่อ 1 แต้ม (Pace + Defense) / 2 ของ GK เหนือค่ากลาง: ออกมาตัดบอลลดโอกาสบุกของคู่แข่ง
+    static final double KEEPER_SWEEP_MAX = 0.03;
+    static final double NEUTRAL_KEEPER_SWEEP = 2.5;     // GK ทั่วไป Pace 2 / Defense 3
 
     // คู่ปะทะตามตำแหน่ง (ฝ่ายบุกของเรา vs ฝ่ายรับของอีกทีม)
-    static final double DUEL_SHARE_PER_POINT = 0.015;   // ต่อ 1 แต้มส่วนต่างค่าพลัง
-    static final double DUEL_MAX = 0.03;                // เพดานต่อคู่
-    static final double DUELS_TOTAL_MAX = 0.06;         // เพดานรวมทุกคู่
+    static final double DUEL_SHARE_PER_POINT = 0.03;   // ต่อ 1 แต้มส่วนต่างค่าพลัง
+    static final double DUEL_MAX = 0.04;                // เพดานต่อคู่
+    static final double DUELS_TOTAL_MAX = 0.08;         // เพดานรวมทุกคู่
     // ส่วนต่างเฉลี่ยของพูลผู้เล่น (ไว้หักออก เพื่อให้ทีมเฉลี่ยเจอทีมเฉลี่ยได้ 0)
     static final double NEUTRAL_ST_CB = 0.5;            // (Pace ST - Pace CB + Heading ST - Heading CB) / 2
     static final double NEUTRAL_FW_FB = -0.25;          // Pace FW - Pace FB
@@ -51,10 +54,12 @@ public final class TacticalEdge {
     private final double fatigue;       // ค่าลบเสมอ (หรือ 0)
     private final double outOfPosition; // ค่าลบเสมอ (หรือ 0)
     private final double keeperPassing; // จากค่าส่งของผู้รักษาประตู (เฉพาะแผนที่สนใจ ไม่งั้น 0)
+    private final double keeperSweeping; // จาก Pace + Defense ของผู้รักษาประตู (ออกมาตัดบอล)
 
     private TacticalEdge(double tacticMatchup, double formationControl, double formationFit,
                          double squadFit, double duels, double stance, double manCount,
-                         double fatigue, double outOfPosition, double keeperPassing) {
+                         double fatigue, double outOfPosition, double keeperPassing,
+                         double keeperSweeping) {
         this.tacticMatchup = tacticMatchup;
         this.formationControl = formationControl;
         this.formationFit = formationFit;
@@ -65,6 +70,7 @@ public final class TacticalEdge {
         this.fatigue = fatigue;
         this.outOfPosition = outOfPosition;
         this.keeperPassing = keeperPassing;
+        this.keeperSweeping = keeperSweeping;
     }
 
     /** คำนวณผลของ team เมื่อเจอ opponent */
@@ -87,8 +93,9 @@ public final class TacticalEdge {
         double fatigue = (Fatigue.averageFactor(team) - 1.0) * FATIGUE_SHARE;
         double position = -outOfPositionPenalty(team);
         double keeper = keeperShare(team);
+        double sweeping = keeperSweepShare(team);
 
-        return new TacticalEdge(matchup, control, formationFit, squadFit, duels, stance, men, fatigue, position, keeper);
+        return new TacticalEdge(matchup, control, formationFit, squadFit, duels, stance, men, fatigue, position, keeper, sweeping);
     }
 
     // การเข้าถึงแต่ละองค์ประกอบ (ใช้ในเทสต์และ UI)
@@ -102,10 +109,11 @@ public final class TacticalEdge {
     public double fatigue() { return fatigue; }
     public double outOfPosition() { return outOfPosition; }
     public double keeperPassing() { return keeperPassing; }
+    public double keeperSweeping() { return keeperSweeping; }
 
     public double total() {
         return tacticMatchup + formationControl + formationFit + squadFit + duels
-                + stance + manCount + fatigue + outOfPosition + keeperPassing;
+                + stance + manCount + fatigue + outOfPosition + keeperPassing + keeperSweeping;
     }
 
     // คู่ปะทะตามตำแหน่ง
@@ -187,9 +195,24 @@ public final class TacticalEdge {
      */
     private static double keeperShare(TeamSetup team) {
         for (Player p : team.getStarters()) {
-            if (p.getPosition() == Position.GK) {
+            if (p.getPosition() == Position.GOALKEEPER) {
                 double share = team.getTactic().keeperFit(p) * KEEPER_SHARE_PER_POINT;
                 return clamp(share, -KEEPER_SHARE_MAX, KEEPER_SHARE_MAX);
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * GK ที่วิ่งเร็วและอ่านเกมรับดี (Pace + Defense) ออกมาตัดบอลก่อนถึงตัวยิง ลดโอกาสบุกของคู่แข่ง
+     * สูงกว่าค่ากลางได้โบนัส ต่ำกว่าถูกหัก (ไม่มี GK ลงสนามไม่คิด)
+     */
+    private static double keeperSweepShare(TeamSetup team) {
+        for (Player p : team.getStarters()) {
+            if (p.getPosition() == Position.GOALKEEPER) {
+                double sweep = (p.getPace() + p.getDefense()) / 2.0;
+                return clamp((sweep - NEUTRAL_KEEPER_SWEEP) * KEEPER_SWEEP_PER_POINT,
+                        -KEEPER_SWEEP_MAX, KEEPER_SWEEP_MAX);
             }
         }
         return 0;
@@ -198,7 +221,7 @@ public final class TacticalEdge {
     private static List<Player> outfield(List<Player> players) {
         List<Player> result = new ArrayList<>();
         for (Player p : players) {
-            if (p.getPosition() != Position.GK) result.add(p);
+            if (p.getPosition() != Position.GOALKEEPER) result.add(p);
         }
         return result;
     }
@@ -240,14 +263,14 @@ public final class TacticalEdge {
 
         Map<Position, Integer> actual = new EnumMap<>(Position.class);
         for (Player p : team.getStarters()) {
-            if (p.getPosition() == Position.GK) continue;
+            if (p.getPosition() == Position.GOALKEEPER) continue;
             actual.merge(p.getPosition(), 1, Integer::sum);
         }
 
         int[] excess = new int[3];
         int[] deficit = new int[3];
         for (Position pos : Position.values()) {
-            if (pos == Position.GK) continue;
+            if (pos == Position.GOALKEEPER) continue;
             int group = groupOf(pos);
             int have = actual.getOrDefault(pos, 0);
             int need = slots.count(pos);

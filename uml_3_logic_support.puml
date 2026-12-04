@@ -5,7 +5,8 @@ skinparam ranksep 60
 
 class football.logic.AwayTeamAI {
 - <<Create>> AwayTeamAI()
-+ {static} TeamSetup adaptAtHalftime(TeamSetup,int,int,int)
++ {static} TeamSetup adaptAtHalftime(TeamSetup,Tactic,int,int,int)
+~ {static} Formation formationFor(Tactic,Tactic)
 + {static} Player findCardReplacement(TeamSetup,Player)
 + {static} TeamSetup applySubstitution(TeamSetup,Player,Player)
 }
@@ -34,6 +35,7 @@ class football.model.Player
 football.logic.AwayTeamAI ..> football.model.TeamSetup
 football.logic.AwayTeamAI ..> football.model.Player
 football.logic.TeamSetupFactory ..> football.model.TeamSetup
+football.logic.AwayTeamAI ..> football.model.Stance
 football.logic.SubstitutionDetector ..> football.logic.SubInfo
 football.logic.SubstitutionDetector ..> football.model.Player
 @enduml

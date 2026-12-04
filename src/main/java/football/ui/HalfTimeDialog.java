@@ -12,6 +12,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.TitledPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -97,6 +98,29 @@ public class HalfTimeDialog extends Stage {
         if (currentSetup != null && currentSetup.getStance() != null) {
             stanceCombo.setValue(currentSetup.getStance());
         }
+        Tooltip stanceTip = new Tooltip();
+        stanceTip.setWrapText(true);
+        stanceTip.setMaxWidth(340);
+        stanceCombo.setTooltip(stanceTip);
+        stanceCombo.valueProperty().addListener((o, a, b) -> stanceTip.setText(TacticHints.forStance(b)));
+        stanceTip.setText(TacticHints.forStance(stanceCombo.getValue()));
+        stanceCombo.setCellFactory(lv -> new ListCell<>() {
+            @Override protected void updateItem(Stance item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.toString());
+                if (empty || item == null) { setTooltip(null); return; }
+                Tooltip t = new Tooltip(TacticHints.forStance(item));
+                t.setWrapText(true);
+                t.setMaxWidth(340);
+                setTooltip(t);
+            }
+        });
+        stanceCombo.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(Stance item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.toString());
+            }
+        });
         HBox stancePanel = new HBox(5, new Label("Team Stance: "), stanceCombo);
         stancePanel.setAlignment(Pos.CENTER_LEFT);
 
@@ -153,7 +177,7 @@ public class HalfTimeDialog extends Stage {
             }
 
             // ผู้รักษาประตูเปลี่ยนได้เฉพาะกับผู้รักษาประตูด้วยกัน (ทีมต้องมี GK 1 คนเสมอ)
-            if ((pOut.getPosition() == Position.GK) != (pIn.getPosition() == Position.GK)) {
+            if ((pOut.getPosition() == Position.GOALKEEPER) != (pIn.getPosition() == Position.GOALKEEPER)) {
                 showMessage(Alert.AlertType.WARNING, "Substitution Restriction",
                         "ผู้รักษาประตูเปลี่ยนได้เฉพาะกับผู้รักษาประตูด้วยกันเท่านั้น!");
                 return;
