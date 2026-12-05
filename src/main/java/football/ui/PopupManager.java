@@ -53,6 +53,18 @@ public class PopupManager {
         openPopups.clear();
     }
 
+    /** พัก timer ปิดป๊อปอัปอัตโนมัติที่กำลังนับอยู่ คืนรายการที่พักไว้ (ให้ผู้เรียก start() ต่อเองเมื่อเล่นต่อ) */
+    public List<UiTimer> pauseAutoClose() {
+        List<UiTimer> paused = new ArrayList<>();
+        for (UiTimer t : autoCloseTimers) {
+            if (t.isRunning()) {
+                t.stop();
+                paused.add(t);
+            }
+        }
+        return paused;
+    }
+
     /** ยกเลิกการปิดอัตโนมัติที่รออยู่ แล้วปิดป๊อปอัปที่เปิดค้างทั้งหมด (ใช้ตอนออกจากแมตช์) */
     public void cancelAll() {
         for (UiTimer t : new ArrayList<>(autoCloseTimers)) t.stop();

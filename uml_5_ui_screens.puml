@@ -163,6 +163,7 @@ class football.ui.PopupManager {
 + void showPopup(GameEvent,boolean)
 + void showEventPopupAndWait(GameEvent,boolean,boolean)
 + void closeCurrentPopup()
++ List<UiTimer> pauseAutoClose()
 + void cancelAll()
 }
 

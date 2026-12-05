@@ -73,6 +73,8 @@ class football.ui.SoundManager {
 + {static} void play(String)
 + {static} void play(String,double)
 + {static} void playAfter(String,int)
++ {static} void pauseEffects()
++ {static} void resumeEffects()
 + {static} void stopEffects()
 - {static} Media loadMedia(String)
 }

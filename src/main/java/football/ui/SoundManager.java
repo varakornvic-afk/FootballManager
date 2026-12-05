@@ -137,6 +137,18 @@ public final class SoundManager {
         delay.play();
     }
 
+    /** พักเสียงเอฟเฟกต์ที่กำลังเล่นและที่รอหน่วงเวลาไว้ (เล่นต่อได้ด้วย {@link #resumeEffects()}) ใช้ตอนพักเกม */
+    public static void pauseEffects() {
+        for (PauseTransition d : new ArrayList<>(pendingDelays)) d.pause();
+        for (MediaPlayer p : new ArrayList<>(activeEffects)) p.pause();
+    }
+
+    /** เล่นเสียงเอฟเฟกต์ที่ถูกพักไว้ต่อจากจุดเดิม */
+    public static void resumeEffects() {
+        for (PauseTransition d : new ArrayList<>(pendingDelays)) d.play();
+        for (MediaPlayer p : new ArrayList<>(activeEffects)) p.play();
+    }
+
     /** หยุดเสียงเอฟเฟกต์ที่กำลังเล่นและที่รอหน่วงเวลาทั้งหมด (เพลงเมนูไม่ถูกแตะ) ใช้ตอนออกจากแมตช์กลางคัน */
     public static void stopEffects() {
         for (PauseTransition d : new ArrayList<>(pendingDelays)) d.stop();

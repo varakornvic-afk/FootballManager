@@ -103,12 +103,24 @@ public class MatchController {
 
     /**
      * ถามยืนยันก่อนออกจากแมตช์ที่กำลังแข่ง คืน true ถ้าออกได้ (ไม่ได้แข่งอยู่ หรือผู้เล่นกดยืนยัน)
-     * ระหว่างรอคำตอบจะพักการเล่นไว้ ถ้าไม่ออกก็เล่นต่อ
+     * ระหว่างรอคำตอบจะพักทั้งเกมไว้ (เหตุการณ์ ป๊อปอัป เสียง) ถ้าไม่ออกก็เล่นต่อ
      */
     public boolean confirmLeaveMatch() {
         if (!matchInProgress) return true;
-        boolean wasRunning = liveTimer != null && liveTimer.isRunning();
-        if (wasRunning) liveTimer.stop();
+        // พักทุกอย่างของเกม: ตัวเดินเหตุการณ์, timer ป๊อปอัป/เปลี่ยนตัว/จุดโทษ และเสียงเอฟเฟกต์
+        List<UiTimer> paused = new ArrayList<>();
+        if (liveTimer != null && liveTimer.isRunning()) {
+            liveTimer.stop();
+            paused.add(liveTimer);
+        }
+        for (UiTimer t : pendingTimers) {
+            if (t.isRunning()) {
+                t.stop();
+                paused.add(t);
+            }
+        }
+        paused.addAll(popups.pauseAutoClose());
+        SoundManager.pauseEffects();
         Alert alert = new Alert(Alert.AlertType.WARNING,
                 "Leave the match now? It will end with no result.",
                 ButtonType.YES, ButtonType.NO);
@@ -116,7 +128,10 @@ public class MatchController {
         alert.setHeaderText(null);
         alert.initOwner(parent);
         boolean leave = alert.showAndWait().filter(b -> b == ButtonType.YES).isPresent();
-        if (!leave && wasRunning && matchInProgress) liveTimer.start();
+        if (!leave && matchInProgress) {
+            SoundManager.resumeEffects();
+            for (UiTimer t : paused) t.start(); // เริ่มนับรอบที่ค้างใหม่ตั้งแต่ต้น
+        }
         return leave;
     }
 
