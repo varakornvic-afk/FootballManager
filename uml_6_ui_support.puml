@@ -6,14 +6,17 @@ skinparam ranksep 60
 class football.ui.ImageBackgroundPanel {
 - Map<String,Image> cache
 - ImageView imageView
+- ImageView blurView
 - Rectangle overlay
 - Rectangle clip
 - BorderPane content
 - Image image
+- boolean fit
 + <<Create>> ImageBackgroundPanel(String,int)
 + BorderPane getContent()
 + boolean hasImage()
 + boolean setImage(String,int)
++ boolean setImage(String,int,boolean)
 - void setOverlayAlpha(int)
 - Image loadCached(String)
 - {static} Image load(String)

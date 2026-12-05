@@ -1,5 +1,6 @@
 package football.ui;
 
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -20,10 +21,12 @@ import java.util.Map;
 public class ImageBackgroundPanel extends StackPane {
     private final Map<String, Image> cache = new HashMap<>();
     private final ImageView imageView = new ImageView();
+    private final ImageView blurView = new ImageView(); // ฉากหลังเบลอ ใช้เติมขอบเมื่อแสดงภาพแบบเต็มใบ (fit)
     private final Rectangle overlay = new Rectangle();
     private final Rectangle clip = new Rectangle();
     private final BorderPane content = new BorderPane();
     private Image image;
+    private boolean fit = false; // true = แสดงภาพเต็มใบไม่ตัดขอบ, false = ขยายเต็มพื้นที่แล้วตัดส่วนเกิน
 
     public ImageBackgroundPanel(String resourcePath, int overlayAlpha) {
         this.image = loadCached(resourcePath);
@@ -34,13 +37,20 @@ public class ImageBackgroundPanel extends StackPane {
         imageView.setManaged(false);
         imageView.setMouseTransparent(true);
 
+        blurView.setImage(image);
+        blurView.setPreserveRatio(false);
+        blurView.setManaged(false);
+        blurView.setMouseTransparent(true);
+        blurView.setEffect(new GaussianBlur(40));
+        blurView.setVisible(false);
+
         overlay.setManaged(false);
         overlay.setMouseTransparent(true);
         setOverlayAlpha(overlayAlpha);
 
         setMinSize(0, 0);
         setClip(clip); // ตัดส่วนภาพที่เกินกรอบ
-        getChildren().addAll(imageView, overlay, content);
+        getChildren().addAll(blurView, imageView, overlay, content);
     }
 
     /** ที่วางเนื้อหา (ใช้ setCenter / setSouth ... แทน BorderLayout) */
@@ -59,10 +69,22 @@ public class ImageBackgroundPanel extends StackPane {
      * @return true ถ้าสลับสำเร็จ, false ถ้าหาไฟล์ไม่เจอ (คงภาพเดิมไว้)
      */
     public boolean setImage(String resourcePath, int newOverlayAlpha) {
+        return setImage(resourcePath, newOverlayAlpha, false);
+    }
+
+    /**
+     * สลับภาพพร้อมเลือกวิธีแสดง
+     *
+     * @param fit true = แสดงภาพเต็มใบไม่ตัดขอบ (ส่วนที่เหลือเติมด้วยภาพเดิมแบบเบลอ), false = ขยายเต็มพื้นที่แล้วตัดส่วนเกิน
+     * @return true ถ้าสลับสำเร็จ, false ถ้าหาไฟล์ไม่เจอ (คงภาพเดิมไว้)
+     */
+    public boolean setImage(String resourcePath, int newOverlayAlpha, boolean fit) {
         Image loaded = loadCached(resourcePath);
         if (loaded == null) return false;
         this.image = loaded;
+        this.fit = fit;
         imageView.setImage(loaded);
+        blurView.setImage(loaded);
         setOverlayAlpha(newOverlayAlpha);
         requestLayout();
         return true;
@@ -103,8 +125,19 @@ public class ImageBackgroundPanel extends StackPane {
 
         if (image == null || image.getWidth() <= 0 || image.getHeight() <= 0) return;
 
-        // ขยายให้เต็มพื้นที่โดยรักษาสัดส่วน (ส่วนที่เกินถูกตัดออก)
-        double scale = Math.max(w / image.getWidth(), h / image.getHeight());
+        // เติมพื้นที่ทั้งหมดด้วยภาพเบลอก่อน (เห็นเฉพาะส่วนที่ภาพหลักไม่คลุมในโหมด fit)
+        blurView.setVisible(fit);
+        double fillScale = Math.max(w / image.getWidth(), h / image.getHeight());
+        double fillW = Math.ceil(image.getWidth() * fillScale);
+        double fillH = Math.ceil(image.getHeight() * fillScale);
+        blurView.setFitWidth(fillW);
+        blurView.setFitHeight(fillH);
+        blurView.relocate((w - fillW) / 2, (h - fillH) / 2);
+
+        // fit = แสดงเต็มใบไม่ตัดขอบ, ไม่งั้นขยายให้เต็มพื้นที่ (ส่วนที่เกินถูกตัดออก)
+        double scale = fit
+                ? Math.min(w / image.getWidth(), h / image.getHeight())
+                : Math.max(w / image.getWidth(), h / image.getHeight());
         double drawW = Math.ceil(image.getWidth() * scale);
         double drawH = Math.ceil(image.getHeight() * scale);
         imageView.setFitWidth(drawW);

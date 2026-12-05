@@ -94,7 +94,7 @@ public class MatchPanel extends BorderPane {
 
     /** ภาพก่อนกด Play Match (log ว่าง จึงแสดงภาพชัดขึ้น) */
     public void showPreMatchBackground() {
-        logBackground.setImage(PREMATCH_BACKGROUND_PATH, PREMATCH_OVERLAY_ALPHA);
+        logBackground.setImage(PREMATCH_BACKGROUND_PATH, PREMATCH_OVERLAY_ALPHA, true); // เต็มใบ ไม่ตัดขอบ
     }
 
     /** ภาพระหว่างแข่ง (แผ่นดำเข้มขึ้นให้อ่าน log ได้) */
