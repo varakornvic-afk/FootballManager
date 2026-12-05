@@ -70,4 +70,17 @@ public class GoalKeeperTest {
         low.onSaveInGame();
         assertEquals(2, low.getStamina(), "stamina 3 ลดตั้งแต่เซฟแรก");
     }
+
+    @Test
+    @DisplayName("toString ของ GK ต้องแสดงค่า Sav (ไม่มี Sho) ส่วนผู้เล่นสนามแสดง Sho (ไม่มี Sav)")
+    public void testToStringShowsSavingOnlyForGoalkeeper() {
+        String gkText = gk.toString();
+        assertTrue(gkText.contains("Sav:4"), gkText);
+        assertFalse(gkText.contains("Sho:"), gkText);
+
+        Player field = new Player("Messy", Position.FRONTWING, 3, 3, 3, 4, 6, 5);
+        String fieldText = field.toString();
+        assertTrue(fieldText.contains("Sho:"), fieldText);
+        assertFalse(fieldText.contains("Sav:"), fieldText);
+    }
 }

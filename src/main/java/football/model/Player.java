@@ -98,7 +98,7 @@ public class Player {
 
     @Override
     public String toString() {
-        boolean isGK = position.toString().equals("GK");
+        boolean isGK = position == Position.GOALKEEPER;
 
         if (isGK) {
             return String.format("[%s] %s (Stam:%d) - Pac:%d | Pas:%d | Head:%d | Def:%d | Sav:%d",
