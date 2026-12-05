@@ -159,6 +159,7 @@ class football.logic.StaminaManager {
 }
 
 class football.logic.MatchStatistics {
+- {static} int POSSESSION_PRIOR_ATTACKS
 - int homeShots
 - int awayShots
 - int homeShotsOnTarget

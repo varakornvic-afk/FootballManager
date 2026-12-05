@@ -93,8 +93,32 @@ class MatchStatisticsTest {
                 event("Home", EventType.SAVE, ""),
                 event("Away", EventType.GOAL, "")));
 
-        assertEquals(75, stats.getHomePossessionPercent());
-        assertEquals(25, stats.getAwayPossessionPercent());
+        // บุก 3:1 ถ่วงค่ากลางทีมละ 3 → (3+3)/(4+6) = 60%
+        assertEquals(60, stats.getHomePossessionPercent());
+        assertEquals(40, stats.getAwayPossessionPercent());
+    }
+
+    @Test
+    void fewAttacksNeverGiveHundredPercent() {
+        MatchStatistics stats = MatchStatistics.calculate(List.of(
+                event("Home", EventType.GOAL, "")));
+
+        // บุก 1:0 → (1+3)/(1+6) = 57% ไม่ใช่ 100%
+        assertEquals(57, stats.getHomePossessionPercent());
+        assertEquals(43, stats.getAwayPossessionPercent());
+    }
+
+    @Test
+    void manyAttacksApproachTheRawShare() {
+        java.util.ArrayList<MatchEvent> events = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) events.add(event("Home", EventType.SAVE, ""));
+        for (int i = 0; i < 4; i++) events.add(event("Away", EventType.SAVE, ""));
+
+        MatchStatistics stats = MatchStatistics.calculate(events);
+
+        // บุก 12:4 → (12+3)/(16+6) = 68% (ใกล้ 75% มากขึ้นเมื่อโอกาสบุกเยอะ)
+        assertEquals(68, stats.getHomePossessionPercent());
+        assertEquals(100, stats.getHomePossessionPercent() + stats.getAwayPossessionPercent());
     }
 
     @Test
