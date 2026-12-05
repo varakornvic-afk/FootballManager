@@ -3,9 +3,9 @@ package football.logic;
 import football.model.*;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 
 /**
@@ -20,17 +20,27 @@ public final class TacticalEdge {
     static final double TACTIC_WIN_SHARE = 0.04;        // ชนะทางแผน; ฝั่งแพ้เสีย TACTIC_WIN_SHARE x exposure ของฟอร์เมชัน
     static final double CONTROL_SHARE_PER_POINT = 0.01; // ต่อ 1 แต้ม control ที่เกิน/ขาดจากค่ากลาง
     static final int NEUTRAL_CONTROL = 5;
-    static final double FORMATION_FIT_SHARE = 0.20;     // (fitFor - 1.0) x ค่านี้: 1.15 = +3, 1.05 = +1, 0.95 = -1 จุด
-    static final double FIT_SHARE_PER_POINT = 0.04;     // ต่อ 1 แต้ม fitScore ที่ตัวจริงดีกว่าตัวสำรอง
-    static final double FIT_SHARE_MAX = 0.08;
+    static final double FORMATION_FIT_SHARE = 0.20;     // (fitFor - 1.0) x ค่านี้: 1.15 = +3, 1.00 = 0, 0.95 = -1, 0.90 = -2 จุด
     static final double STANCE_SHARE = 0.08;            // ALL_OUT_ATTACK +, PARK_THE_BUS -
     static final double FATIGUE_SHARE = 0.10;           // x (ตัวคูณความล้าเฉลี่ย - 1.0): หมดแรงทั้งทีม (0.7) = -3 จุด
     static final double MAN_SHARE = 0.03;               // ต่อผู้เล่นที่ขาดจาก 11 คน (ใบแดง)
-    static final double OUT_OF_POSITION_SAME_GROUP = 0.01; // ลงผิดตำแหน่งแต่อยู่กลุ่มเดียวกัน (เช่น MF แทน MW)
-    static final double OUT_OF_POSITION_CROSS_GROUP = 0.02; // ลงข้ามกลุ่ม (เช่น ST แทน CB)
-    static final double OUT_OF_POSITION_MAX = 0.10;
-    static final double KEEPER_SHARE_PER_POINT = 0.01;  // ต่อ 1 แต้ม keeperFit ของผู้รักษาประตูตัวจริง (ตอนนี้มีผลกับ Possession)
-    static final double KEEPER_SHARE_MAX = 0.03;
+    static final double POSSESSION_PASSING_PER_POINT = 0.10; // Possession: ต่อ 1 แต้ม Passing เฉลี่ยทั้งทีม (11 คน รวม GK) ที่เกินค่ากลาง ต่อบอลคุมเกม ได้บุกบ่อยขึ้น (ได้เฉพาะโบนัส)
+    static final double POSSESSION_PASSING_MAX = 0.12;
+    // Possession: ST จ่ายดี (Passing >= 3) คู่กับ FW ที่ยิงคม (Shoot เฉลี่ยเกินค่ากลาง) คอยต่อบอลให้ทีมบุกบ่อยขึ้นอีกชั้น (ซ้อนกับโบนัส Passing ทั้งทีม และกับโบนัสโอกาสยิงเข้าใน MatchEngine)
+    static final double POSSESSION_LINKUP_SHARE_PER_POINT = 0.015;
+    static final double POSSESSION_LINKUP_SHARE_MAX = 0.03;
+    static final double NEUTRAL_TEAM_PASSING = 4.2;
+    // Wide Play: แบ็กเปิดบอลริมเส้นดี (Passing เฉลี่ยเทียบค่ากลางของพูล ได้โบนัส/ถูกหัก) และปีกหน้าวิ่งเร็วเบียดริมเส้น (ได้เฉพาะโบนัส) ได้บุกบ่อยขึ้น
+    static final double WIDE_FB_PASSING_PER_POINT = 0.025;
+    static final double WIDE_FB_PASSING_MAX = 0.03;
+    static final double NEUTRAL_FB_PASSING = 4.25;
+    // Wide Play: ปีกกลาง (MIDWING) จ่ายบอลริมเส้นดี ได้เฉพาะโบนัส (ไม่มีโทษ) แรงกว่าแบ็กเล็กน้อย
+    static final double WIDE_MW_PASSING_PER_POINT = 0.04;
+    static final double WIDE_MW_PASSING_MAX = 0.04;
+    static final double NEUTRAL_MW_PASSING = 5.5;       // MW ในพูล Passing 5-7 เฉลี่ย 6 คู่ MW ระดับเฉลี่ยได้โบนัสกลาง ๆ
+    static final double WIDE_FW_PACE_PER_POINT = 0.015;
+    static final double WIDE_FW_PACE_MAX = 0.02;
+    static final double NEUTRAL_FW_PACE = 7.75;     // Passing เฉลี่ยของทีม 11 คนที่สุ่มจากพูลนักเตะ
     static final double KEEPER_SWEEP_PER_POINT = 0.02;  // ต่อ 1 แต้ม (Pace + Defense) / 2 ของ GK เหนือค่ากลาง: ออกมาตัดบอลลดโอกาสบุกของคู่แข่ง
     static final double KEEPER_SWEEP_MAX = 0.03;
     static final double NEUTRAL_KEEPER_SWEEP = 2.5;     // GK ทั่วไป Pace 2 / Defense 3
@@ -40,36 +50,41 @@ public final class TacticalEdge {
     static final double DUEL_MAX = 0.04;                // เพดานต่อคู่
     static final double DUELS_TOTAL_MAX = 0.08;         // เพดานรวมทุกคู่
     // ส่วนต่างเฉลี่ยของพูลผู้เล่น (ไว้หักออก เพื่อให้ทีมเฉลี่ยเจอทีมเฉลี่ยได้ 0)
-    static final double NEUTRAL_ST_CB = 0.5;            // (Pace ST - Pace CB + Heading ST - Heading CB) / 2
-    static final double NEUTRAL_FW_FB = -0.25;          // Pace FW - Pace FB
-    static final double NEUTRAL_MW_MF = 1.0;            // Passing MW - Defense MF
+    static final double NEUTRAL_ST_CB = 0.20;           // (Pace ST - Pace CB + Heading ST - Heading CB) / 2 เฉลี่ยทั้งไฟล์ผู้เล่น
+    static final double NEUTRAL_FW_FB = 0.875;          // (Pace+Shoot)/2 ของ FW - (Pace+Defense)/2 ของ FB เฉลี่ยทั้งไฟล์ผู้เล่น
+    static final double NEUTRAL_MW_FB = 0.625;          // (Pace+Passing)/2 ของ MW - (Pace+Defense)/2 ของ FB เฉลี่ยทั้งไฟล์ผู้เล่น
+    static final double NEUTRAL_MW_MF = 1.805;          // (Pace+Passing)/2 ของ MW - (0.4 Pace + 0.6 Defense) ของ MF เฉลี่ยทั้งไฟล์ผู้เล่น
+    static final double MF_DEFEND_PACE_WEIGHT = 0.4;    // ฝั่งรับของ MF: Defense หนักกว่า Pace นิดหน่อย
+    static final double MF_DEFEND_DEFENSE_WEIGHT = 0.6;
+    static final double MW_FB_WEIGHT = 0.6;             // น้ำหนักคู่ MW-FB
+    static final double MW_MF_WEIGHT = 0.4;             // น้ำหนักคู่ MW-MF (รวมกับ MW-FB = 1.0 เท่ากับ FW และ ST)
+    static final double MIDFIELD_PASSING_WEIGHT = 0.5;  // น้ำหนักคู่ Passing เฉลี่ยของกองกลาง (MF+MW) เทียบกับกองกลางอีกทีม
+    // โบนัสแนวรับของ CB ตัวเอง (บวกเสริม ไม่เทียบกับ ST): Defense เฉลี่ยของ CB เหนือค่ากลาง
+    static final double CB_DEFENSE_SHARE_PER_POINT = 0.02;
+    static final double CB_DEFENSE_MAX = 0.03;
+    static final double NEUTRAL_CB_DEFENSE = 6.8;
 
     private final double tacticMatchup;
     private final double formationControl;
     private final double formationFit;
-    private final double squadFit;
     private final double duels;
     private final double stance;
     private final double manCount;
     private final double fatigue;       // ค่าลบเสมอ (หรือ 0)
-    private final double outOfPosition; // ค่าลบเสมอ (หรือ 0)
-    private final double keeperPassing; // จากค่าส่งของผู้รักษาประตู (เฉพาะแผนที่สนใจ ไม่งั้น 0)
+    private final double tacticSkill; // ฝีมือผู้เล่นที่แผนนั้นพึ่งพา ทำให้ได้บุกบ่อยขึ้น: Possession = Passing ทั้งทีม, Wide = Passing แบ็ก + Passing ปีกกลาง + Pace ปีกหน้า (Counter = 0)
     private final double keeperSweeping; // จาก Pace + Defense ของผู้รักษาประตู (ออกมาตัดบอล)
 
     private TacticalEdge(double tacticMatchup, double formationControl, double formationFit,
-                         double squadFit, double duels, double stance, double manCount,
-                         double fatigue, double outOfPosition, double keeperPassing,
-                         double keeperSweeping) {
+                         double duels, double stance, double manCount,
+                         double fatigue, double tacticSkill, double keeperSweeping) {
         this.tacticMatchup = tacticMatchup;
         this.formationControl = formationControl;
         this.formationFit = formationFit;
-        this.squadFit = squadFit;
         this.duels = duels;
         this.stance = stance;
         this.manCount = manCount;
         this.fatigue = fatigue;
-        this.outOfPosition = outOfPosition;
-        this.keeperPassing = keeperPassing;
+        this.tacticSkill = tacticSkill;
         this.keeperSweeping = keeperSweeping;
     }
 
@@ -86,43 +101,41 @@ public final class TacticalEdge {
         double control = (formation.getControl() - NEUTRAL_CONTROL) * CONTROL_SHARE_PER_POINT;
         double fitFor = formation.fitFor(tactic);
         double formationFit = (fitFor - 1.0) * FORMATION_FIT_SHARE;
-        double squadFit = squadFit(team);
         double duels = duels(team, opponent);
         double stance = stanceShare(team.getStance());
         double men = (team.getStarters().size() - 11) * MAN_SHARE;
         double fatigue = (Fatigue.averageFactor(team) - 1.0) * FATIGUE_SHARE;
-        double position = -outOfPositionPenalty(team);
-        double keeper = keeperShare(team);
+        double tacticSkill = tacticSkillShare(team);
         double sweeping = keeperSweepShare(team);
 
-        return new TacticalEdge(matchup, control, formationFit, squadFit, duels, stance, men, fatigue, position, keeper, sweeping);
+        return new TacticalEdge(matchup, control, formationFit, duels, stance, men, fatigue, tacticSkill, sweeping);
     }
 
     // การเข้าถึงแต่ละองค์ประกอบ (ใช้ในเทสต์และ UI)
     public double tacticMatchup() { return tacticMatchup; }
     public double formationControl() { return formationControl; }
     public double formationFit() { return formationFit; }
-    public double squadFit() { return squadFit; }
     public double duels() { return duels; }
     public double stance() { return stance; }
     public double manCount() { return manCount; }
     public double fatigue() { return fatigue; }
-    public double outOfPosition() { return outOfPosition; }
-    public double keeperPassing() { return keeperPassing; }
+    public double tacticSkill() { return tacticSkill; }
     public double keeperSweeping() { return keeperSweeping; }
 
     public double total() {
-        return tacticMatchup + formationControl + formationFit + squadFit + duels
-                + stance + manCount + fatigue + outOfPosition + keeperPassing + keeperSweeping;
+        return tacticMatchup + formationControl + formationFit + duels
+                + stance + manCount + fatigue + tacticSkill + keeperSweeping;
     }
 
     // คู่ปะทะตามตำแหน่ง
 
     /**
-     * ฝ่ายบุกของ team สู้ฝ่ายรับของ opponent (ใช้ตำแหน่งจริงของตัวจริงที่ลงสนาม)
-     *   ST สู้ CB : เฉลี่ยของส่วนต่าง Pace กับ Heading
-     *   FW สู้ FB : Pace
-     *   MW สู้ MF : Passing ของ MW เทียบ Defense ของ MF
+     * ฝ่ายบุกของ team สู้ฝ่ายรับของ opponent (ใช้ช่องที่ตัวจริงยืนอยู่)
+     *   ST สู้ CB : เฉลี่ยของส่วนต่าง Pace กับ Heading (+ โบนัสบวกเสริมจาก Defense เฉลี่ยของ CB ตัวเอง)
+     *   FW สู้ FB : (Pace+Shoot)/2 ของ FW เทียบ (Pace+Defense)/2 ของ FB แยกฝั่ง (FW ซ้ายสู้ FB ขวาของอีกทีม และกลับกัน)
+     *   MW สู้ FB : (Pace+Passing)/2 ของ MW เทียบ FB แบบเดียวกัน แต่น้ำหนัก MW_FB_WEIGHT (0.6)
+     *   MW สู้ MF : (Pace+Passing)/2 ของ MW เทียบ (0.4 Pace + 0.6 Defense) ของ MF น้ำหนัก MW_MF_WEIGHT (0.4)
+     *   กลางสู้กลาง: Passing เฉลี่ยของ (MF+MW) ตัวเองเทียบอีกทีม น้ำหนัก MIDFIELD_PASSING_WEIGHT (กันทีมที่ลงแต่กองกลางสายรับจ่ายไม่ดี)
      * ข้ามคู่ที่ฝั่งใดฝั่งหนึ่งไม่มีผู้เล่นในกลุ่มนั้น
      */
     private static double duels(TeamSetup team, TeamSetup opponent) {
@@ -131,27 +144,70 @@ public final class TacticalEdge {
         List<Player> strikers = byPosition(team, Position.STRIKER);
         List<Player> centreBacks = byPosition(opponent, Position.CENTER_BACK);
         if (!strikers.isEmpty() && !centreBacks.isEmpty()) {
-            double paceDiff = average(strikers, Player::getPace) - average(centreBacks, Player::getPace);
-            double headDiff = average(strikers, Player::getHeading) - average(centreBacks, Player::getHeading);
+            double paceDiff = average(team, strikers, Player::getPace) - average(opponent, centreBacks, Player::getPace);
+            double headDiff = average(team, strikers, Player::getHeading) - average(opponent, centreBacks, Player::getHeading);
             total += duelShare((paceDiff + headDiff) / 2.0 - NEUTRAL_ST_CB);
         }
 
-        List<Player> forwards = byPosition(team, Position.FRONTWING);
-        List<Player> fullbacks = byPosition(opponent, Position.FULLBACK);
-        if (!forwards.isEmpty() && !fullbacks.isEmpty()) {
-            double paceDiff = average(forwards, Player::getPace) - average(fullbacks, Player::getPace);
-            total += duelShare(paceDiff - NEUTRAL_FW_FB);
+        // โบนัสแนวรับของ CB ตัวเอง
+        List<Player> ownCentreBacks = byPosition(team, Position.CENTER_BACK);
+        if (!ownCentreBacks.isEmpty()) {
+            double defense = average(team, ownCentreBacks, Player::getDefense);
+            total += clamp((defense - NEUTRAL_CB_DEFENSE) * CB_DEFENSE_SHARE_PER_POINT, -CB_DEFENSE_MAX, CB_DEFENSE_MAX);
         }
+
+        // FW สู้ FB และ MW สู้ FB แยกตามฝั่ง (MW น้ำหนักน้อยกว่า เพราะเป็นกองกลางที่ขึ้นมาเล่นริม)
+        total += sideDuel(team, opponent, Position.FRONTWING, FW_ATTACK, NEUTRAL_FW_FB, 1.0);
+        total += sideDuel(team, opponent, Position.MIDWING, MW_ATTACK, NEUTRAL_MW_FB, MW_FB_WEIGHT);
 
         List<Player> wingers = byPosition(team, Position.MIDWING);
         List<Player> midfielders = byPosition(opponent, Position.MIDFIELD);
         if (!wingers.isEmpty() && !midfielders.isEmpty()) {
-            double diff = average(wingers, Player::getPassing) - average(midfielders, Player::getDefense);
-            total += duelShare(diff - NEUTRAL_MW_MF);
+            double diff = averageOf(team, wingers, MW_ATTACK) - averageOf(opponent, midfielders, MF_DEFEND);
+            total += MW_MF_WEIGHT * duelShare(diff - NEUTRAL_MW_MF);
+        }
+
+        // กลางสู้กลาง: Passing เฉลี่ยของ MF+MW (เทียบทีมกับทีม จึงไม่ต้องมีค่ากลาง)
+        List<Player> ownMidfield = byPosition(team, Position.MIDFIELD);
+        ownMidfield.addAll(wingers);
+        List<Player> theirMidfield = byPosition(opponent, Position.MIDFIELD);
+        theirMidfield.addAll(byPosition(opponent, Position.MIDWING));
+        if (!ownMidfield.isEmpty() && !theirMidfield.isEmpty()) {
+            double diff = average(team, ownMidfield, Player::getPassing) - average(opponent, theirMidfield, Player::getPassing);
+            total += MIDFIELD_PASSING_WEIGHT * duelShare(diff);
         }
 
         return clamp(total, -DUELS_TOTAL_MAX, DUELS_TOTAL_MAX);
     }
+
+    /**
+     * ผู้เล่นริมของ team (ซ้าย/ขวา) สู้ FB ฝั่งตรงข้ามของ opponent ด้วยค่าพลังผสม (attackStat เทียบ FB_DEFEND)
+     * (ซ้ายของเราเจอขวาของเขา) แต่ละคู่คิดเพดานเอง แล้วเฉลี่ยตามจำนวนคู่ที่มี คูณน้ำหนัก
+     * ข้ามคู่ที่ฝั่งใดฝั่งหนึ่งไม่มีผู้เล่น (เช่น ใบแดง หรือฟอร์เมชันไม่มี FB)
+     */
+    private static double sideDuel(TeamSetup team, TeamSetup opponent, Position attackerPosition,
+                                   ToDoubleFunction<Player> attackStat, double neutral, double weight) {
+        double sum = 0;
+        int pairs = 0;
+        for (Side side : new Side[]{Side.LEFT, Side.RIGHT}) {
+            Player attacker = playerAt(team, attackerPosition, side);
+            Player fullback = playerAt(opponent, Position.FULLBACK, side.opposite());
+            if (attacker != null && fullback != null) {
+                sum += duelShare(attackStat.applyAsDouble(attacker) * team.performanceFactor(attacker)
+                        - FB_DEFEND.applyAsDouble(fullback) * opponent.performanceFactor(fullback) - neutral);
+                pairs++;
+            }
+        }
+        return pairs == 0 ? 0 : weight * sum / pairs;
+    }
+
+    /** ค่าพลังที่ใช้ในคู่ริม: FW = (Pace + Shoot)/2, MW = (Pace + Passing)/2, FB ที่รับ = (Pace + Defense)/2 */
+    static final ToDoubleFunction<Player> FW_ATTACK = p -> (p.getPace() + p.getShoot()) / 2.0;
+    static final ToDoubleFunction<Player> MW_ATTACK = p -> (p.getPace() + p.getPassing()) / 2.0;
+    static final ToDoubleFunction<Player> FB_DEFEND = p -> (p.getPace() + p.getDefense()) / 2.0;
+    /** MF ที่รับ MW: Defense หนักกว่า Pace เล็กน้อย */
+    static final ToDoubleFunction<Player> MF_DEFEND =
+            p -> MF_DEFEND_PACE_WEIGHT * p.getPace() + MF_DEFEND_DEFENSE_WEIGHT * p.getDefense();
 
     private static double duelShare(double pointDiff) {
         return clamp(pointDiff * DUEL_SHARE_PER_POINT, -DUEL_MAX, DUEL_MAX);
@@ -159,48 +215,87 @@ public final class TacticalEdge {
 
     private static List<Player> byPosition(TeamSetup team, Position position) {
         List<Player> result = new ArrayList<>();
-        for (Player p : team.getStarters()) {
-            if (p.getPosition() == position) result.add(p);
+        for (Map.Entry<Slot, Player> e : team.getLineup().entrySet()) {
+            if (e.getKey().getPosition() == position) result.add(e.getValue());
         }
         return result;
     }
 
-    private static double average(List<Player> players, ToIntFunction<Player> stat) {
+    /** ผู้เล่นที่ยืนช่อง (ตำแหน่ง, ฝั่ง) นั้น หรือ null ถ้าไม่มี */
+    private static Player playerAt(TeamSetup team, Position position, Side side) {
+        for (Map.Entry<Slot, Player> e : team.getLineup().entrySet()) {
+            if (e.getKey().getPosition() == position && e.getKey().getSide() == side) return e.getValue();
+        }
+        return null;
+    }
+
+    /** เหมือน average แต่ใช้ค่าพลังผสม (ToDoubleFunction) */
+    private static double averageOf(TeamSetup team, List<Player> players, ToDoubleFunction<Player> stat) {
         double total = 0;
-        for (Player p : players) total += stat.applyAsInt(p);
+        for (Player p : players) total += stat.applyAsDouble(p) * team.performanceFactor(p);
+        return total / players.size();
+    }
+
+    /** ค่าเฉลี่ยของค่าพลังที่ปรับตามช่องที่ยืนแล้ว (ยืนผิดตำแหน่งได้ค่าลดลง) */
+    private static double average(TeamSetup team, List<Player> players, ToIntFunction<Player> stat) {
+        double total = 0;
+        for (Player p : players) total += stat.applyAsInt(p) * team.performanceFactor(p);
         return total / players.size();
     }
 
     // ตัวช่วยคำนวณ
 
     /**
-     * ความเข้ากับแผนของ "ตัวจริง" เทียบกับ "ทั้งทีม (ตัวจริง + ตัวสำรอง)" ไม่นับ GK
-     * เทียบกับทีมตัวเองเพื่อให้สเกลค่าพลังที่ต่างกันของแต่ละแผน (Pace/Passing/Heading) ไม่ทำให้แผนไหนเสียเปรียบ
+     * ฝีมือผู้เล่นที่แผนนั้นพึ่งพา ทำให้ได้บุกบ่อยขึ้น (ส่วนแบ่งเหตุการณ์ ไม่ใช่โอกาสยิงเข้า)
+     * Possession: Passing เฉลี่ยทั้งทีม (11 คน รวม GK) เกินค่ากลางได้โบนัส ไม่มีโทษ
+     * Wide Play: Passing เฉลี่ยของแบ็กเทียบค่ากลาง (ได้โบนัส/ถูกหัก ไม่มีแบ็กในสนามไม่คิด) + Passing เฉลี่ยของปีกกลางเกินค่ากลาง (ได้เฉพาะโบนัส) + Pace เฉลี่ยของปีกหน้าเกินค่ากลาง (ได้เฉพาะโบนัส)
+     * Counter Attack = 0
      */
-    private static double squadFit(TeamSetup team) {
-        Tactic tactic = team.getTactic();
-        List<Player> starters = outfield(team.getStarters());
-        if (starters.isEmpty()) return 0;
-
-        List<Player> everyone = new ArrayList<>(starters);
-        everyone.addAll(outfield(team.getBench()));
-
-        double diff = averageFit(starters, tactic) - averageFit(everyone, tactic);
-        return clamp(diff * FIT_SHARE_PER_POINT, -FIT_SHARE_MAX, FIT_SHARE_MAX);
-    }
-
-    /**
-     * โบนัสจากผู้รักษาประตูตัวจริงตามที่แผนสนใจ (ตอนนี้คือ Passing ของแผน Possession)
-     * ไม่มี GK ลงสนาม (เช่น ใบแดง) = 0
-     */
-    private static double keeperShare(TeamSetup team) {
-        for (Player p : team.getStarters()) {
-            if (p.getPosition() == Position.GOALKEEPER) {
-                double share = team.getTactic().keeperFit(p) * KEEPER_SHARE_PER_POINT;
-                return clamp(share, -KEEPER_SHARE_MAX, KEEPER_SHARE_MAX);
+    private static double tacticSkillShare(TeamSetup team) {
+        if (team.getTactic() instanceof Possession) {
+            double share = 0;
+            double passing = averageTeamPassing(team);
+            if (passing > NEUTRAL_TEAM_PASSING) {
+                share += Math.min((passing - NEUTRAL_TEAM_PASSING) * POSSESSION_PASSING_PER_POINT, POSSESSION_PASSING_MAX);
             }
+            if (MatchEngine.averagePassing(team, Position.STRIKER) >= MatchEngine.POSSESSION_LINKUP_MIN_ST_PASSING) {
+                double fwShoot = MatchEngine.averageShoot(team, Position.FRONTWING);
+                if (fwShoot > MatchEngine.NEUTRAL_FW_SHOOT) {
+                    share += Math.min((fwShoot - MatchEngine.NEUTRAL_FW_SHOOT) * POSSESSION_LINKUP_SHARE_PER_POINT,
+                            POSSESSION_LINKUP_SHARE_MAX);
+                }
+            }
+            return share;
+        }
+        if (team.getTactic() instanceof WidePlay) {
+            double share = 0;
+            double fbPassing = MatchEngine.averagePassing(team, Position.FULLBACK);
+            if (fbPassing > 0) {
+                share += clamp((fbPassing - NEUTRAL_FB_PASSING) * WIDE_FB_PASSING_PER_POINT,
+                        -WIDE_FB_PASSING_MAX, WIDE_FB_PASSING_MAX);
+            }
+            double mwPassing = MatchEngine.averagePassing(team, Position.MIDWING);
+            if (mwPassing > NEUTRAL_MW_PASSING) {
+                share += Math.min((mwPassing - NEUTRAL_MW_PASSING) * WIDE_MW_PASSING_PER_POINT, WIDE_MW_PASSING_MAX);
+            }
+            double fwPace = MatchEngine.averagePace(team, Position.FRONTWING);
+            if (fwPace > NEUTRAL_FW_PACE) {
+                share += Math.min((fwPace - NEUTRAL_FW_PACE) * WIDE_FW_PACE_PER_POINT, WIDE_FW_PACE_MAX);
+            }
+            return share;
         }
         return 0;
+    }
+
+    /** Passing เฉลี่ยของผู้เล่นทุกคนในสนามรวม GK (ปรับตามฟอร์ม/ความล้า); ไม่มีใครในสนามคืน 0 */
+    static double averageTeamPassing(TeamSetup team) {
+        double total = 0;
+        int count = 0;
+        for (Player p : team.getStarters()) {
+            total += p.getPassing() * team.performanceFactor(p);
+            count++;
+        }
+        return count == 0 ? 0 : total / count;
     }
 
     /**
@@ -218,76 +313,10 @@ public final class TacticalEdge {
         return 0;
     }
 
-    private static List<Player> outfield(List<Player> players) {
-        List<Player> result = new ArrayList<>();
-        for (Player p : players) {
-            if (p.getPosition() != Position.GOALKEEPER) result.add(p);
-        }
-        return result;
-    }
-
-    private static double averageFit(List<Player> players, Tactic tactic) {
-        if (players.isEmpty()) return 0;
-        double total = 0;
-        for (Player p : players) total += tactic.fitScore(p);
-        return total / players.size();
-    }
-
     private static double stanceShare(Stance stance) {
         if (stance == Stance.ALL_OUT_ATTACK) return STANCE_SHARE;
         if (stance == Stance.PARK_THE_BUS) return -STANCE_SHARE;
         return 0;
-    }
-
-    // กลุ่มตำแหน่ง: 0 = รับ, 1 = กลาง, 2 = บุก
-    private static int groupOf(Position position) {
-        switch (position) {
-            case CENTER_BACK:
-            case FULLBACK:
-                return 0;
-            case MIDFIELD:
-            case MIDWING:
-                return 1;
-            default:
-                return 2; // STRIKER, FRONTWING
-        }
-    }
-
-    /**
-     * บทลงโทษที่ตัวจริงลงผิดตำแหน่งจากสล็อตของฟอร์เมชัน
-     * นับเฉพาะคน "เกิน" จากสล็อต (คนที่หายไปเพราะใบแดงไม่นับ)
-     * จับคู่คนเกินกับสล็อตที่ขาดในกลุ่มเดียวกันก่อน (ลงโทษเบา) ที่เหลือคิดแบบข้ามกลุ่ม
-     */
-    static double outOfPositionPenalty(TeamSetup team) {
-        SlotLayout slots = team.getFormation().getSlots();
-
-        Map<Position, Integer> actual = new EnumMap<>(Position.class);
-        for (Player p : team.getStarters()) {
-            if (p.getPosition() == Position.GOALKEEPER) continue;
-            actual.merge(p.getPosition(), 1, Integer::sum);
-        }
-
-        int[] excess = new int[3];
-        int[] deficit = new int[3];
-        for (Position pos : Position.values()) {
-            if (pos == Position.GOALKEEPER) continue;
-            int group = groupOf(pos);
-            int have = actual.getOrDefault(pos, 0);
-            int need = slots.count(pos);
-            excess[group] += Math.max(0, have - need);
-            deficit[group] += Math.max(0, need - have);
-        }
-
-        int sameGroup = 0;
-        int totalExcess = 0;
-        for (int g = 0; g < 3; g++) {
-            sameGroup += Math.min(excess[g], deficit[g]);
-            totalExcess += excess[g];
-        }
-
-        double cost = sameGroup * OUT_OF_POSITION_SAME_GROUP
-                + (totalExcess - sameGroup) * OUT_OF_POSITION_CROSS_GROUP;
-        return Math.min(OUT_OF_POSITION_MAX, cost);
     }
 
     private static double clamp(double value, double min, double max) {

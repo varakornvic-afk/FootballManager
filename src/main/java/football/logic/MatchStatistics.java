@@ -4,7 +4,7 @@ import football.event.MatchEvent;
 import java.util.List;
 
 /**
- * สถิติของแมตช์ ได้แก่ จำนวนยิง ยิงเข้ากรอบ ใบเหลือง ใบแดง และเปอร์เซ็นต์การครองบอล
+ * สถิติของแมตช์ ได้แก่ จำนวนยิง จำนวนเซฟของผู้รักษาประตู ใบเหลือง ใบแดง และเปอร์เซ็นต์การครองบอล
  * คำนวณจากรายการเหตุการณ์ด้วยเมธอด calculate
  */
 public class MatchStatistics {
@@ -16,8 +16,8 @@ public class MatchStatistics {
 
     private int homeShots = 0;
     private int awayShots = 0;
-    private int homeShotsOnTarget = 0;
-    private int awayShotsOnTarget = 0;
+    private int homeSaves = 0;   // จำนวนที่ผู้รักษาประตูทีมเหย้าเซฟได้ (ลูกยิงของทีมเยือน)
+    private int awaySaves = 0;
     private int homeYellowCards = 0;
     private int awayYellowCards = 0;
     private int homeRedCards = 0;
@@ -57,15 +57,14 @@ public class MatchStatistics {
                 }
             }
 
-            // 2. นับการยิงเข้ากรอบ (Goals, Saves, Penalties)
-            if (type == MatchEvent.EventType.GOAL ||
-                    type == MatchEvent.EventType.SAVE ||
-                    type == MatchEvent.EventType.PENALTY) {
-
+            // 2. นับการเซฟของผู้รักษาประตู: ลูกยิงที่ถูกเซฟ (และจุดโทษที่ถูกเซฟ) เป็นของ GK ฝั่งตรงข้ามกับทีมที่ยิง
+            boolean saved = type == MatchEvent.EventType.SAVE
+                    || (type == MatchEvent.EventType.PENALTY && desc.toLowerCase().contains("saved"));
+            if (saved) {
                 if (isHome) {
-                    stats.homeShotsOnTarget++;
+                    stats.awaySaves++;
                 } else {
-                    stats.awayShotsOnTarget++;
+                    stats.homeSaves++;
                 }
             }
 
@@ -90,8 +89,8 @@ public class MatchStatistics {
     // Getters
     public int getHomeShots() { return homeShots; }
     public int getAwayShots() { return awayShots; }
-    public int getHomeShotsOnTarget() { return homeShotsOnTarget; }
-    public int getAwayShotsOnTarget() { return awayShotsOnTarget; }
+    public int getHomeSaves() { return homeSaves; }
+    public int getAwaySaves() { return awaySaves; }
     public int getHomeYellowCards() { return homeYellowCards; }
     public int getAwayYellowCards() { return awayYellowCards; }
     public int getHomeRedCards() { return homeRedCards; }

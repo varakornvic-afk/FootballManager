@@ -24,6 +24,8 @@ class DefenseBonusTest {
             case 4 -> BAL;
             case 5 -> new int[]{4, 4, 4, 3, 4, 5};
             case 8 -> new int[]{3, 3, 3, 4, 3, 8};
+            case 6 -> new int[]{4, 4, 3, 3, 4, 6};
+            case 9 -> new int[]{3, 3, 3, 3, 3, 9};
             default -> throw new IllegalArgumentException();
         };
     }
@@ -56,38 +58,68 @@ class DefenseBonusTest {
         return MatchEngine.shotConversionChance(attacker, defender, shooter(attacker));
     }
 
+    /** โอกาสทำประตูของคู่แข่ง (ผู้ยิง Wide Play มาตรฐาน) เมื่อยิงใส่ทีม defender */
+    private static double chanceAgainst(TeamSetup defender) {
+        TeamSetup attacker = team("S", new WidePlay(), new Formation442(), Set.of(), 4);
+        return MatchEngine.shotConversionChance(attacker, defender, shooter(attacker));
+    }
+
     private static final Set<Position> FB = Set.of(Position.FULLBACK);
     private static final Set<Position> FWD = Set.of(Position.STRIKER, Position.FRONTWING);
 
     @Test
     void counterAttackRewardsGoodFullbackDefenseAndPunishesBad() {
         Formation f = new Formation442();
-        double neutral = chance(team("A", new CounterAttack(), f, FB, 4));
-        double good = chance(team("A", new CounterAttack(), f, FB, 8));
-        double bad = chance(team("A", new CounterAttack(), f, FB, 1));
+        TeamSetup refTeam = team("A", new CounterAttack(), f, FB, 4);
+        TeamSetup goodTeam = team("A", new CounterAttack(), f, FB, 9);
+        TeamSetup badTeam = team("A", new CounterAttack(), f, FB, 1);
+        double ref = chanceAgainst(refTeam);
+        double at4 = MatchEngine.counterFullbackDefenseBonus(4);
 
-        assertTrue(good > neutral, "good fullback defense must help Counter Attack");
-        assertTrue(bad < neutral, "bad fullback defense must hurt Counter Attack");
-        assertEquals(MatchEngine.COUNTER_FB_DEFENSE_MAX, good - neutral, EPS, "bonus is capped");
-        assertEquals(-MatchEngine.COUNTER_FB_DEFENSE_MAX, bad - neutral, EPS, "penalty is capped too");
+        assertTrue(chanceAgainst(goodTeam) < ref, "solid fullbacks must lower the opponent's chance against Counter Attack");
+        assertTrue(chanceAgainst(badTeam) > ref, "leaky fullbacks must raise the opponent's chance against Counter Attack");
+        // แยกผลของ defenseBlock (Defense ตัวสนามเฉลี่ย) ออก เหลือเฉพาะโบนัสแบ็กของ Counter
+        assertEquals(-(MatchEngine.COUNTER_FB_DEFENSE_MAX - at4), tacticPart(goodTeam, refTeam), EPS, "bonus is capped");
+        assertEquals(MatchEngine.COUNTER_FB_DEFENSE_PENALTY_MAX + at4, tacticPart(badTeam, refTeam), EPS, "penalty is capped (lower cap)");
 
-        // ต่างจากค่ากลาง 1 แต้ม (Defense 5 เทียบ 4) ได้ 0.02 ตามอัตราต่อแต้ม
-        double slightlyGood = chance(team("A", new CounterAttack(), f, FB, 5));
-        assertEquals(MatchEngine.COUNTER_FB_DEFENSE_PER_POINT, slightlyGood - neutral, EPS);
+        TeamSetup fiveTeam = team("A", new CounterAttack(), f, FB, 5);
+        assertEquals(-(MatchEngine.counterFullbackDefenseBonus(5) - at4), tacticPart(fiveTeam, refTeam), EPS);
+    }
+
+    /** ผลต่างโอกาสยิงของ t เทียบ ref โดยหักส่วนที่มาจาก defenseBlock ออก */
+    private static double tacticPart(TeamSetup t, TeamSetup ref) {
+        double blockEffect = -(MatchEngine.defenseBlock(t) - MatchEngine.defenseBlock(ref)) * MatchEngine.SHOT_SKILL_PER_POINT;
+        return chanceAgainst(t) - chanceAgainst(ref) - blockEffect;
+    }
+
+    @Test
+    void counterFullbackPenaltyIsGentlerThanBonus() {
+        assertEquals(0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE), EPS);
+        assertEquals(0.04 * 1.0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE + 1), EPS);
+        assertEquals(-0.02 * 1.0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE - 1), EPS);
+        assertEquals(-0.03, MatchEngine.counterFullbackDefenseBonus(1), EPS);
+        assertEquals(0.05, MatchEngine.counterFullbackDefenseBonus(9), EPS);
     }
 
     @Test
     void counterAttackIgnoresFullbackDefenseWhenNoFullbackOnPitch() {
         Formation f = new Formation343(); // ไม่มี FULLBACK
-        double a = chance(team("A", new CounterAttack(), f, FB, 8));
-        double b = chance(team("A", new CounterAttack(), f, FB, 1));
+        double a = chanceAgainst(team("A", new CounterAttack(), f, FB, 8));
+        double b = chanceAgainst(team("A", new CounterAttack(), f, FB, 1));
         assertEquals(a, b, EPS);
+    }
+
+    @Test
+    void counterFullbackDefenseOnlyCountsWhenDefending() {
+        Formation f = new Formation442();
+        assertEquals(chance(team("A", new CounterAttack(), f, FB, 8)), chance(team("A", new CounterAttack(), f, FB, 1)), EPS);
     }
 
     @Test
     void possessionIgnoresFullbackDefense() {
         Formation f = new Formation442();
-        assertEquals(chance(team("A", new Possession(), f, FB, 8)), chance(team("A", new Possession(), f, FB, 1)), EPS);
+        assertEquals(chance(team("A", new Possession(), f, FB, 8)),
+                chance(team("A", new Possession(), f, FB, 1)), EPS);
     }
 
     @Test
@@ -138,33 +170,37 @@ class DefenseBonusTest {
     private static final int[] FB_PASS_BAD = {5, 1, 5, 5, 4, 4};
     private static final int[] FB_PASS_ONE_ABOVE = {4, 5, 4, 3, 4, 4}; // Passing 5 (สูงกว่าค่ากลาง 4.25 อยู่ 0.75)
 
-    @Test
-    void widePlayRewardsGoodFullbackPassingAndPunishesBad() {
-        Formation f = new Formation442();
-        double neutral = chance(wideTeam(f, BAL));
-        double good = chance(wideTeam(f, FB_PASS_GOOD));
-        double bad = chance(wideTeam(f, FB_PASS_BAD));
-
-        assertEquals(MatchEngine.WIDE_FB_PASSING_MAX, good - neutral
-                + (4 - MatchEngine.NEUTRAL_FB_PASSING) * MatchEngine.WIDE_FB_PASSING_PER_POINT, EPS,
-                "good passing is capped");
-        assertEquals(-MatchEngine.WIDE_FB_PASSING_MAX, bad - neutral
-                + (4 - MatchEngine.NEUTRAL_FB_PASSING) * MatchEngine.WIDE_FB_PASSING_PER_POINT, EPS,
-                "bad passing is capped");
-        assertTrue(good > neutral && neutral > bad);
+    private static double fullbackShare(Formation f, int[] fbStats) {
+        return TacticalEdge.of(wideTeam(f, fbStats), wideTeam(f, BAL)).tacticSkill();
     }
 
     @Test
-    void widePlayFollowsPerPointRateInsideTheCap() {
+    void widePlayRewardsGoodFullbackPassingAndPunishesBad() {
         Formation f = new Formation442();
-        double base = chance(wideTeam(f, BAL));
-        double above = chance(wideTeam(f, FB_PASS_ONE_ABOVE));
-        assertEquals(MatchEngine.WIDE_FB_PASSING_PER_POINT, above - base, EPS);
+        // Passing 8 => (8 - 4.25) * 0.025 = 0.094 ชนเพดาน / Passing 1 => ติดเพดานฝั่งลบ
+        assertEquals(TacticalEdge.WIDE_FB_PASSING_MAX, fullbackShare(f, FB_PASS_GOOD), EPS, "good passing is capped");
+        assertEquals(-TacticalEdge.WIDE_FB_PASSING_MAX, fullbackShare(f, FB_PASS_BAD), EPS, "bad passing is capped");
+    }
+
+    @Test
+    void widePlayFullbackPassingFollowsPerPointRateInsideTheCap() {
+        Formation f = new Formation442();
+        double base = fullbackShare(f, BAL);   // Passing 4: (4 - 4.25) * 0.025
+        double above = fullbackShare(f, FB_PASS_ONE_ABOVE); // Passing 5
+        assertEquals((4 - TacticalEdge.NEUTRAL_FB_PASSING) * TacticalEdge.WIDE_FB_PASSING_PER_POINT, base, EPS);
+        assertEquals(TacticalEdge.WIDE_FB_PASSING_PER_POINT, above - base, EPS);
     }
 
     @Test
     void widePlayIgnoresFullbackPassingWhenNoFullbackOnPitch() {
         Formation f = new Formation343(); // ไม่มี FULLBACK
+        assertEquals(0.0, fullbackShare(f, FB_PASS_GOOD), EPS);
+        assertEquals(0.0, fullbackShare(f, FB_PASS_BAD), EPS);
+    }
+
+    @Test
+    void fullbackPassingDoesNotChangeGoalConversion() {
+        Formation f = new Formation442();
         assertEquals(chance(wideTeam(f, FB_PASS_GOOD)), chance(wideTeam(f, FB_PASS_BAD)), EPS);
     }
 

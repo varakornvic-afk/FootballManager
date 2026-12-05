@@ -276,4 +276,94 @@ class AwayTeamAITest {
 
         assertEquals(10, result.getStarters().size());
     }
+
+    // ตัวสำรองที่ดีที่สุดยังแดง: AI หยุดเปลี่ยน ยกเว้นหมดแรงมาก
+
+    private static Player outfieldAt(String name, Position pos, int stamina) {
+        int[] s = spread(24 - stamina, 5);
+        return new Player(name, pos, s[0], s[1], s[2], stamina, s[3], s[4]);
+    }
+
+    /** สำรอง: GK 1 + ปีกหน้า 4 (FRONTWING ไม่มีตำแหน่งสำรอง จึงแดงทุกช่องที่ไม่ใช่ FW) */
+    private static List<Player> redBenchForDefenders() {
+        List<Player> list = new ArrayList<>();
+        list.add(keeper("BenchGK", 8));
+        for (int i = 0; i < 4; i++) list.add(outfieldAt("W" + i, Position.FRONTWING, 8));
+        return list;
+    }
+
+    private static Player starterAt(List<Player> field, Position pos) {
+        return field.stream().filter(p -> p.getPosition() == pos).findFirst().orElseThrow();
+    }
+
+    @Test
+    void yellowCardSubIsSkippedWhenTheBestBenchPlayerIsRed() {
+        List<Player> field = field();
+        TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), redBenchForDefenders());
+
+        assertNull(AwayTeamAI.findCardReplacement(away, starterAt(field, Position.CENTER_BACK)));
+    }
+
+    @Test
+    void yellowCardSubIsForcedWhenTheCardedPlayerIsExhausted() {
+        List<Player> field = field();
+        Player cb = starterAt(field, Position.CENTER_BACK);
+        cb.setStamina(AwayTeamAI.FORCE_SUB_STAMINA);
+        TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), redBenchForDefenders());
+
+        Player sub = AwayTeamAI.findCardReplacement(away, cb);
+
+        assertNotNull(sub);
+        assertEquals(Position.FRONTWING, sub.getPosition());
+    }
+
+    @Test
+    void yellowCardSubPrefersTheBenchPlayerWhoFitsTheSlot() {
+        List<Player> field = field();
+        Player cb = starterAt(field, Position.CENTER_BACK);
+        List<Player> bench = redBenchForDefenders();
+        Player natural = outfieldAt("NaturalCB", Position.CENTER_BACK, 5);
+        bench.set(4, natural);
+        TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), bench);
+
+        assertSame(natural, AwayTeamAI.findCardReplacement(away, cb));
+    }
+
+    @Test
+    void halftimeDoesNotSubWhenEveryReplacementIsRed() {
+        List<Player> field = field();
+        starterAt(field, Position.CENTER_BACK).setStamina(2); // เหนื่อยพอจะเปลี่ยน แต่ยังไม่ถึงขั้นหมดแรงมาก
+        TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), redBenchForDefenders());
+
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 3);
+
+        assertEquals(0, subsMade(away, result));
+    }
+
+    @Test
+    void halftimeForcesTheSubWhenTheStarterIsExhausted() {
+        List<Player> field = field();
+        starterAt(field, Position.CENTER_BACK).setStamina(AwayTeamAI.FORCE_SUB_STAMINA);
+        TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), redBenchForDefenders());
+
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 3);
+
+        assertEquals(1, subsMade(away, result));
+    }
+
+    @Test
+    void halftimeSkipsAnExhaustedLookingStarterWithOnlyARedReplacementAndSubsTheNextOne() {
+        List<Player> field = field();
+        starterAt(field, Position.CENTER_BACK).setStamina(2);   // ตัวสำรองมีแต่ปีกหน้า = แดงที่ CB
+        Player mid = starterAt(field, Position.MIDFIELD);
+        mid.setStamina(2);                                       // แต่ที่ MF มีตัวสำรอง MF ตรงช่อง
+        List<Player> bench = redBenchForDefenders();
+        bench.set(4, outfieldAt("NaturalMF", Position.MIDFIELD, 8));
+        TeamSetup away = setup(new Formation442(), lineup(keeper("GK", 8), field), bench);
+
+        TeamSetup result = AwayTeamAI.adaptAtHalftime(away, HOME_TACTIC, 0, 0, 3);
+
+        assertEquals(1, subsMade(away, result));
+        assertFalse(result.getStarters().contains(mid));
+    }
 }

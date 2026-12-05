@@ -25,7 +25,7 @@ class football.event.MatchEvent {
 + String getDescription()
 }
 
-enum football.event.EventType {
+enum football.event.MatchEvent$EventType {
 +  GOAL
 +  SAVE
 +  FOUL
@@ -36,6 +36,7 @@ enum football.event.EventType {
 
 abstract class football.event.GameEvent$BaseGameEvent {
 # String playerName
+# String imagePath
 # Boolean isHome
 + <<Create>> BaseGameEvent(String,String)
 + <<Create>> BaseGameEvent(String,String,boolean)
@@ -103,5 +104,6 @@ football.event.GameEvent$BaseGameEvent <|-- football.event.GameEvent$PenaltyEven
 football.event.GameEvent +.. football.event.GameEvent$SubstitutionEvent
 football.event.GameEvent$BaseGameEvent <|-- football.event.GameEvent$SubstitutionEvent
 football.event.MatchEvent --> football.model.Player
-football.event.MatchEvent --> football.event.EventType
+football.event.MatchEvent +.. football.event.MatchEvent$EventType
+football.event.MatchEvent --> football.event.MatchEvent$EventType
 @enduml

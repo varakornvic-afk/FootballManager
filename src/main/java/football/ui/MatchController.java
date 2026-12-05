@@ -40,6 +40,7 @@ public class MatchController {
 
     private final Set<String> yellowCardPlayers = new HashSet<>();
     private final Set<Player> redCardedPlayers = new HashSet<>();
+    private final Set<Player> homeRedCardedPlayers = new LinkedHashSet<>(); // เฉพาะฝั่งเรา ใช้แสดงในหน้าเปลี่ยนตัว
     // ทุกคนที่เคยถูกเปลี่ยนออก (ไม่ว่าครึ่งแรก/พักครึ่ง/ใบเหลือง) ห้ามเปลี่ยนกลับเข้ามาอีก
     private final Set<Player> subbedOutPlayers = new HashSet<>();
 
@@ -96,11 +97,6 @@ public class MatchController {
         SoundManager.stopEffects();
     }
 
-    /** กำลังแข่งอยู่หรือไม่ (ตั้งแต่เตะเริ่มจนถึงหมดเวลา/ปรับแพ้) */
-    public boolean isMatchInProgress() {
-        return matchInProgress;
-    }
-
     /**
      * ถามยืนยันก่อนออกจากแมตช์ที่กำลังแข่ง คืน true ถ้าออกได้ (ไม่ได้แข่งอยู่ หรือผู้เล่นกดยืนยัน)
      * ระหว่างรอคำตอบจะพักทั้งเกมไว้ (เหตุการณ์ ป๊อปอัป เสียง) ถ้าไม่ออกก็เล่นต่อ
@@ -152,11 +148,12 @@ public class MatchController {
         resetTeamsForNewMatch();
         view.clearLog();
         view.showMatchBackground();
-        appendColoredLog("=== KICK OFF (FIRST HALF) ===");
+        appendColoredLog("=== KICK OFF ===");
         appendColoredLog("");
 
         yellowCardPlayers.clear();
         redCardedPlayers.clear();
+        homeRedCardedPlayers.clear();
         subbedOutPlayers.clear();
         allMatchEvents.clear();
         liveHomeGoals = 0;
@@ -210,7 +207,7 @@ public class MatchController {
         awaySubsUsed += SubstitutionDetector.detect(oldAwayStarters, awayTeamSetup.getStarters(), false).size();
         recordSubbedOut(oldAwayStarters, awayTeamSetup.getStarters());
 
-        HalfTimeDialog htDialog = new HalfTimeDialog(parent, homeTeamSetup, awayTeamSetup, yellowCardPlayers, unavailableForHome(), homeSubsUsed);
+        HalfTimeDialog htDialog = new HalfTimeDialog(parent, homeTeamSetup, awayTeamSetup, yellowCardPlayers, unavailableForHome(), homeSubsUsed, homeRedCardedPlayers);
         htDialog.setOnCloseRequest(e -> e.consume()); // ปิดด้วยปุ่ม X ไม่ได้ ต้องกดปุ่มในหน้าต่าง
         htDialog.showAndWait();
 
@@ -240,7 +237,7 @@ public class MatchController {
         matchInProgress = false;
         liveTimer.stop();
         appendColoredLog("");
-        appendColoredLog(String.format("=== FULL TIME: Home %d - %d Away ===", liveHomeGoals, liveAwayGoals));
+        appendColoredLog(String.format("=== FULL TIME %d - %d ===", liveHomeGoals, liveAwayGoals));
         SoundManager.play(SoundManager.WHISTLE_FULLTIME);
         MatchStatistics stats = MatchStatistics.calculate(allMatchEvents);
         new MatchSummaryDialog(parent, "Home", "Away", liveHomeGoals, liveAwayGoals, stats).showAndWait();
@@ -263,7 +260,7 @@ public class MatchController {
 
         SubInfo sub = subs.get(index);
         String teamTag = sub.isHome ? "Home" : "Away";
-        appendColoredLog(String.format("🔄 [%s] %s substituted %s OUT ⚽ %s IN", tag, teamTag, sub.playerOut, sub.playerIn));
+        appendColoredLog(String.format("🔄 %s Sub: %s OUT, %s IN", teamTag, sub.playerOut, sub.playerIn));
 
         // แสดง Pop-up 2-in-1
         popups.showEventPopupAndWait(new GameEvent.SubstitutionEvent(sub.playerOut, sub.playerIn, PlayerImageResolver.getPlayerImagePath(sub.playerIn), sub.isHome), sub.isHome, false);
@@ -329,7 +326,7 @@ public class MatchController {
     private void handlePenalty(MatchEvent ev, String teamName, String playerName, boolean isHome) {
         if (liveTimer != null) liveTimer.stop();
 
-        String penaltyAwardLog = String.format("[%d'] %s: PENALTY KICK awarded! 🎯 (Taker: %s)", ev.getMinute(), teamName, playerName);
+        String penaltyAwardLog = String.format("[%d'] %s: Penalty 🎯 %s", ev.getMinute(), teamName, playerName);
         appendColoredLog(penaltyAwardLog);
         SoundManager.play(isHome ? SoundManager.GOAL_CHEER : SoundManager.GOAL_CONCEDED, SoundManager.SOFT_VOLUME);
         popups.showPopup(new GameEvent.PenaltyEvent(playerName, PlayerImageResolver.getPlayerImagePath(playerName), isHome), isHome);
@@ -343,14 +340,14 @@ public class MatchController {
                 if (isHome) liveHomeGoals++; else liveAwayGoals++;
                 updateScoreBoard(ev.getMinute());
 
-                String goalLog = String.format("[%d'] %s: GOAL! Scored from the penalty spot by %s ⚽", ev.getMinute(), teamName, playerName);
+                String goalLog = String.format("[%d'] %s: Penalty scored by %s ⚽", ev.getMinute(), teamName, playerName);
                 appendColoredLog(goalLog);
                 SoundManager.play(isHome ? SoundManager.GOAL_CHEER : SoundManager.GOAL_CONCEDED);
                 popups.showPopup(new GameEvent.GoalEvent(playerName, PlayerImageResolver.getPlayerImagePath(playerName), isHome), isHome);
             } else {
                 TeamSetup defendingTeam = isHome ? awayTeamSetup : homeTeamSetup;
                 String keeperName = findKeeperName(defendingTeam);
-                String saveLog = String.format("[%d'] %s: Penalty shot by %s WAS SAVED by GK %s! 🧤", ev.getMinute(), teamName, playerName, keeperName);
+                String saveLog = String.format("[%d'] %s: Penalty saved by GK %s 🧤", ev.getMinute(), teamName, keeperName);
                 appendColoredLog(saveLog);
                 // เราเซฟจุดโทษได้ = เชียร์เต็ม / จุดโทษของเราโดนเซฟ = โห่เบา
                 if (isHome) SoundManager.play(SoundManager.GOAL_CONCEDED, SoundManager.SOFT_VOLUME);
@@ -387,7 +384,7 @@ public class MatchController {
         TeamSetup defendingTeam = isAttackingHome ? awayTeamSetup : homeTeamSetup;
         String keeperName = findKeeperName(defendingTeam);
 
-        String log = String.format("[%d'] %s: %s", ev.getMinute(), teamName, desc.contains("saved") ? desc : "Shot saved by GK " + keeperName + "! 🧤");
+        String log = String.format("[%d'] %s: Shot saved by GK %s 🧤", ev.getMinute(), teamName, keeperName);
         if (isKeeperHome) SoundManager.play(SoundManager.GOAL_CHEER, SoundManager.SOFT_VOLUME); // ผู้รักษาประตูเราเซฟได้ (ลูกยิงของเราโดนเซฟไม่มีเสียง)
         popups.showEventPopupAndWait(new GameEvent.SaveEvent(keeperName, PlayerImageResolver.getPlayerImagePath(keeperName), isKeeperHome), isKeeperHome, true);
         return log;
@@ -395,7 +392,7 @@ public class MatchController {
 
     /** @return log ที่ต้องแสดง หรือ null ถ้าแมตช์ถูกปรับแพ้ (ไม่ต้องแสดง log ใบแดงซ้ำ) */
     private String handleRedCard(MatchEvent ev, String desc, String teamName, String playerName, boolean isHome) {
-        String log = String.format("[%d'] %s: RED CARD for %s 🟥 (Sent off!)", ev.getMinute(), teamName, playerName);
+        String log = String.format("[%d'] %s: Red card: %s 🟥", ev.getMinute(), teamName, playerName);
         SoundManager.play(SoundManager.WHISTLE_FOUL);
         if (isHome) SoundManager.playAfter(SoundManager.GOAL_CONCEDED, 600); // โห่เฉพาะใบแดงของฝั่งเรา
         popups.showEventPopupAndWait(new GameEvent.FoulEvent(playerName, PlayerImageResolver.getPlayerImagePath(playerName), true, isHome), isHome, true);
@@ -403,6 +400,7 @@ public class MatchController {
         Player p = ev.getPlayer();
         if (p != null) {
             redCardedPlayers.add(p);
+            if (isHome) homeRedCardedPlayers.add(p);
 
             // ใช้ withoutPlayer แทน create() เพราะตัวจริงเหลือ 10 คน (create บังคับ 11)
             if (isHome && homeTeamSetup != null) {
@@ -422,14 +420,38 @@ public class MatchController {
             endByForfeit(teamName, isHome);
             return null;
         }
+        if (isHome && p != null) offerSubAfterRedCard(playerName);
         return log;
+    }
+
+    /** ใบแดงฝั่งเรา: หยุดเกมถามว่าจะเปลี่ยนตัว/ปรับแผนหรือไม่ เหมือนตอนใบเหลือง (ตัวที่โดนไล่ออกลงอีกไม่ได้) */
+    private void offerSubAfterRedCard(String playerName) {
+        if (liveTimer != null) liveTimer.stop();
+        // รอให้ popup ใบแดง (ปิดเองที่ 2 วินาทีแล้วเดินเกมต่อ) จบก่อน แล้วหยุดเกมอีกครั้งตอนขึ้นหน้าต่างถาม
+        UiTimer redTimer = new UiTimer(2100, () -> {
+            if (liveTimer != null) liveTimer.stop();
+            Alert confirm = new Alert(Alert.AlertType.WARNING,
+                    "🟥 นักเตะ " + playerName + " ถูกไล่ออก!\nต้องการหยุดเกมเพื่อเปลี่ยนตัว/ปรับแผนหรือไม่?",
+                    ButtonType.YES, ButtonType.NO);
+            confirm.setTitle("🟥 Red Card Pause");
+            confirm.setHeaderText(null);
+            confirm.initOwner(parent);
+            boolean wantsSub = confirm.showAndWait().filter(b -> b == ButtonType.YES).isPresent();
+            if (wantsSub) {
+                openMidMatchSubDialog();
+            } else if (liveTimer != null) {
+                liveTimer.start();
+            }
+        });
+        redTimer.setRepeats(false);
+        redTimer.start();
     }
 
     /** ทีมได้ใบแดงครบ 5 ใบ: ปรับแพ้ 0-3 แล้วจบแมตช์ทันที */
     private void endByForfeit(String teamName, boolean forfeiterIsHome) {
         if (liveTimer != null) liveTimer.stop();
         appendColoredLog("");
-        appendColoredLog("🚨 MATCH FORFEITED! " + teamName + " RECEIVED 5 RED CARDS!");
+        appendColoredLog("🚨 " + teamName + " forfeited: 5 red cards 🟥");
         Alert alert = new Alert(Alert.AlertType.ERROR,
                 "🚨 MATCH FORFEITED!\nทีม " + teamName + " ได้รับใบแดงครบ 5 คน! ถูกปรับแพ้ 0-3");
         alert.setTitle("Match Forfeited");
@@ -448,7 +470,7 @@ public class MatchController {
         // จดเฉพาะฝั่งเรา (ใช้แสดง 🟨 ในหน้าเปลี่ยนตัวของเรา) กันนักเตะชื่อซ้ำฝั่งตรงข้ามถูกจดไปด้วย
         if (p != null && isHome) yellowCardPlayers.add(p.getName());
 
-        String cardLog = String.format("[%d'] %s: FOUL by %s (YELLOW CARD 🟨)", ev.getMinute(), teamName, playerName);
+        String cardLog = String.format("[%d'] %s: Yellow card: %s 🟨", ev.getMinute(), teamName, playerName);
         appendColoredLog(cardLog);
         SoundManager.play(SoundManager.WHISTLE_FOUL);
 
@@ -463,7 +485,7 @@ public class MatchController {
                 Alert confirm = new Alert(Alert.AlertType.WARNING,
                         "🟨 นักเตะ " + playerName + " ได้รับใบเหลือง!\nต้องการหยุดเกมเพื่อเปลี่ยนตัวออกทันทีหรือไม่?",
                         ButtonType.YES, ButtonType.NO);
-                confirm.setTitle("Yellow Card Pause");
+                confirm.setTitle("🟨 Yellow Card Pause");
                 confirm.setHeaderText(null);
                 confirm.initOwner(parent);
                 boolean wantsSub = confirm.showAndWait().filter(b -> b == ButtonType.YES).isPresent();
@@ -483,7 +505,7 @@ public class MatchController {
                         currentMatch.setAwayTeam(awayTeamSetup);
 
                         awaySubsUsed++;
-                        appendColoredLog(String.format("🔄 [AI Tactical Sub] Away substituted %s OUT ⚽ %s IN (%d/3)", p.getName(), sub.getName(), awaySubsUsed));
+                        appendColoredLog(String.format("🔄 Away Sub: %s OUT, %s IN (%d/3)", p.getName(), sub.getName(), awaySubsUsed));
 
                         // แสดง Pop-up เปลี่ยนตัวแบบ 2-in-1 สำหรับ AI
                         popups.showEventPopupAndWait(new GameEvent.SubstitutionEvent(p.getName(), sub.getName(), PlayerImageResolver.getPlayerImagePath(sub.getName()), false), false, true);
@@ -517,7 +539,7 @@ public class MatchController {
     private void openMidMatchSubDialog() {
         List<Player> oldStarters = new ArrayList<>(homeTeamSetup.getStarters());
 
-        HalfTimeDialog subDialog = new HalfTimeDialog(parent, homeTeamSetup, awayTeamSetup, yellowCardPlayers, unavailableForHome(), homeSubsUsed);
+        HalfTimeDialog subDialog = new HalfTimeDialog(parent, homeTeamSetup, awayTeamSetup, yellowCardPlayers, unavailableForHome(), homeSubsUsed, homeRedCardedPlayers);
         subDialog.setTitle("Tactical Change / Substitution");
         subDialog.setOnCloseRequest(e -> e.consume()); // ปิดด้วยปุ่ม X ไม่ได้ ต้องกดปุ่มในหน้าต่าง
 
@@ -530,7 +552,6 @@ public class MatchController {
             homeTeamSetup = subDialog.getUpdatedTeamSetup();
             currentMatch.setHomeTeam(homeTeamSetup);
             recordSubbedOut(oldStarters, homeTeamSetup.getStarters());
-            appendColoredLog("System: Substitution applied successfully.");
 
             // แสดง Pop-up 2-in-1 สำหรับการเปลี่ยนตัวกลางเกมของฝั่ง Home
             List<SubInfo> midSubs = SubstitutionDetector.detect(oldStarters, homeTeamSetup.getStarters(), true);

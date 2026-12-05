@@ -54,9 +54,11 @@ class TeamSetupFactoryTest {
     void awayStartersFillEveryPositionSlotOf442() {
         for (int run = 0; run < 100; run++) {
             TeamSetup away = TeamSetupFactory.createRandomAway();
-            // ลงตรงตำแหน่งทั้งหมด จึงไม่โดนโทษลงผิดตำแหน่ง
-            assertEquals(0.0, TacticalEdge.outOfPositionPenalty(away), 1e-9,
-                    "random away lineup should have natural players in every slot");
+            // ลงตรงตำแหน่งทั้งหมด ค่าพลังจึงไม่ถูกลด
+            for (Player p : away.getStarters()) {
+                assertEquals(1.0, away.performanceFactor(p), 1e-9,
+                        "random away lineup should have natural players in every slot");
+            }
         }
     }
 }

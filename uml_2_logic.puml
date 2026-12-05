@@ -30,31 +30,42 @@ class football.logic.MatchEngine {
 ~ {static} double NEUTRAL_SHOOT
 ~ {static} double KEEPER_BLOCK_WEIGHT
 ~ {static} double NEUTRAL_BLOCK
+~ {static} double COUNTER_CLINICAL_BONUS
 ~ {static} double COUNTER_STRIKER_PER_POINT
 ~ {static} double COUNTER_STRIKER_MAX
-~ {static} double POSSESSION_PASSING_PER_POINT
-~ {static} double POSSESSION_PASSING_MAX
-~ {static} double NEUTRAL_MF_PASSING
+~ {static} double NEUTRAL_ST_PACE
+~ {static} double COUNTER_STRIKER_SHOOT_PER_POINT
+~ {static} double COUNTER_STRIKER_SHOOT_MAX
+~ {static} double NEUTRAL_ST_SHOOT
 ~ {static} double WIDE_HEADING_PER_POINT
 ~ {static} double WIDE_HEADING_MAX
 ~ {static} double NEUTRAL_ST_HEADING
 ~ {static} double COUNTER_FB_DEFENSE_PER_POINT
 ~ {static} double COUNTER_FB_DEFENSE_MAX
+~ {static} double COUNTER_FB_DEFENSE_PENALTY_PER_POINT
+~ {static} double COUNTER_FB_DEFENSE_PENALTY_MAX
 ~ {static} double NEUTRAL_FB_DEFENSE
-~ {static} double WIDE_FB_PASSING_PER_POINT
-~ {static} double WIDE_FB_PASSING_MAX
-~ {static} double NEUTRAL_FB_PASSING
 ~ {static} double POSSESSION_FWD_DEFENSE_PER_POINT
 ~ {static} double POSSESSION_FWD_DEFENSE_MAX
 ~ {static} double NEUTRAL_FWD_DEFENSE
+~ {static} double POSSESSION_LINKUP_MIN_ST_PASSING
+~ {static} double POSSESSION_LINKUP_PER_POINT
+~ {static} double POSSESSION_LINKUP_MAX
+~ {static} double NEUTRAL_FW_SHOOT
+~ {static} double BACKLINE_SHOOT_PER_POINT
+~ {static} double BACKLINE_SHOOT_MAX
+~ {static} double NEUTRAL_BACKLINE_SHOOT
+~ {static} double WIDE_CB_HEADING_PER_POINT
+~ {static} double WIDE_CB_HEADING_MAX
+~ {static} double NEUTRAL_CB_HEADING
 ~ {static} double MIN_GOAL_CHANCE
 ~ {static} double MAX_GOAL_CHANCE
-+ {static} int FORFEIT_RED_CARDS
-+ {static} String FORFEIT_MARK
 - Random rand
 - Map<String,Integer> yellowCards
 - Map<String,Integer> redCards
 - int forfeitRedCards
++ {static} int FORFEIT_RED_CARDS
++ {static} String FORFEIT_MARK
 + <<Create>> MatchEngine()
 + <<Create>> MatchEngine(long)
 ~ <<Create>> MatchEngine(long,int)
@@ -62,16 +73,20 @@ class football.logic.MatchEngine {
 + List<MatchEvent> generateHalfEvents(int,int,TeamSetup,TeamSetup)
 ~ {static} double homeEventShare(TeamSetup,TeamSetup)
 ~ {static} double shotConversionChance(TeamSetup,TeamSetup,Player)
-~ {static} double averageDefense(TeamSetup,Position[])
-~ {static} double averagePassing(TeamSetup,Position[])
-~ {static} double averageMidfieldPassing(TeamSetup)
+~ {static} double averagePassing(TeamSetup,Position...)
+~ {static} double averageHeading(TeamSetup,Position...)
+~ {static} double averageShoot(TeamSetup,Position...)
+~ {static} double averageDefense(TeamSetup,Position...)
+~ {static} double averagePace(TeamSetup,Position...)
+- {static} double slotAverage(TeamSetup,ToIntFunction<Player>,Position...)
 ~ {static} double defenseBlock(TeamSetup)
+~ {static} double counterFullbackDefenseBonus(double)
 - {static} double clamp(double,double,double)
 - Player selectByShoot(List<Player>)
 - {static} double shootWeight(Player)
 - Player notGoalkeeper(List<Player>,Player)
-- boolean isSecondYellow(String,Player)
 - boolean registerRedCard(String)
+- boolean isSecondYellow(String,Player)
 - void applyEventFatigue(Player)
 }
 
@@ -86,16 +101,23 @@ class football.logic.TacticalEdge {
 ~ {static} double CONTROL_SHARE_PER_POINT
 ~ {static} int NEUTRAL_CONTROL
 ~ {static} double FORMATION_FIT_SHARE
-~ {static} double FIT_SHARE_PER_POINT
-~ {static} double FIT_SHARE_MAX
 ~ {static} double STANCE_SHARE
 ~ {static} double FATIGUE_SHARE
 ~ {static} double MAN_SHARE
-~ {static} double OUT_OF_POSITION_SAME_GROUP
-~ {static} double OUT_OF_POSITION_CROSS_GROUP
-~ {static} double OUT_OF_POSITION_MAX
-~ {static} double KEEPER_SHARE_PER_POINT
-~ {static} double KEEPER_SHARE_MAX
+~ {static} double POSSESSION_PASSING_PER_POINT
+~ {static} double POSSESSION_PASSING_MAX
+~ {static} double POSSESSION_LINKUP_SHARE_PER_POINT
+~ {static} double POSSESSION_LINKUP_SHARE_MAX
+~ {static} double NEUTRAL_TEAM_PASSING
+~ {static} double WIDE_FB_PASSING_PER_POINT
+~ {static} double WIDE_FB_PASSING_MAX
+~ {static} double NEUTRAL_FB_PASSING
+~ {static} double WIDE_MW_PASSING_PER_POINT
+~ {static} double WIDE_MW_PASSING_MAX
+~ {static} double NEUTRAL_MW_PASSING
+~ {static} double WIDE_FW_PACE_PER_POINT
+~ {static} double WIDE_FW_PACE_MAX
+~ {static} double NEUTRAL_FW_PACE
 ~ {static} double KEEPER_SWEEP_PER_POINT
 ~ {static} double KEEPER_SWEEP_MAX
 ~ {static} double NEUTRAL_KEEPER_SWEEP
@@ -104,49 +126,58 @@ class football.logic.TacticalEdge {
 ~ {static} double DUELS_TOTAL_MAX
 ~ {static} double NEUTRAL_ST_CB
 ~ {static} double NEUTRAL_FW_FB
+~ {static} double NEUTRAL_MW_FB
 ~ {static} double NEUTRAL_MW_MF
+~ {static} double MF_DEFEND_PACE_WEIGHT
+~ {static} double MF_DEFEND_DEFENSE_WEIGHT
+~ {static} double MW_FB_WEIGHT
+~ {static} double MW_MF_WEIGHT
+~ {static} double MIDFIELD_PASSING_WEIGHT
+~ {static} double CB_DEFENSE_SHARE_PER_POINT
+~ {static} double CB_DEFENSE_MAX
+~ {static} double NEUTRAL_CB_DEFENSE
 - double tacticMatchup
 - double formationControl
 - double formationFit
-- double squadFit
 - double duels
 - double stance
 - double manCount
 - double fatigue
-- double outOfPosition
-- double keeperPassing
+- double tacticSkill
 - double keeperSweeping
-- <<Create>> TacticalEdge(double,double,double,double,double,double,double,double,double,double,double)
+~ {static} ToDoubleFunction<Player> FW_ATTACK
+~ {static} ToDoubleFunction<Player> MW_ATTACK
+~ {static} ToDoubleFunction<Player> FB_DEFEND
+~ {static} ToDoubleFunction<Player> MF_DEFEND
+- <<Create>> TacticalEdge(double,double,double,double,double,double,double,double,double)
 + {static} TacticalEdge of(TeamSetup,TeamSetup)
 + double tacticMatchup()
 + double formationControl()
 + double formationFit()
-+ double squadFit()
 + double duels()
 + double stance()
 + double manCount()
 + double fatigue()
-+ double outOfPosition()
-+ double keeperPassing()
++ double tacticSkill()
 + double keeperSweeping()
 + double total()
 - {static} double duels(TeamSetup,TeamSetup)
+- {static} double sideDuel(TeamSetup,TeamSetup,Position,ToDoubleFunction<Player>,double,double)
 - {static} double duelShare(double)
 - {static} List<Player> byPosition(TeamSetup,Position)
-- {static} double average(List<Player>,ToIntFunction<Player>)
-- {static} double squadFit(TeamSetup)
-- {static} List<Player> outfield(List<Player>)
-- {static} double averageFit(List<Player>,Tactic)
-- {static} double stanceShare(Stance)
-- {static} int groupOf(Position)
-~ {static} double outOfPositionPenalty(TeamSetup)
-- {static} double keeperShare(TeamSetup)
+- {static} Player playerAt(TeamSetup,Position,Side)
+- {static} double averageOf(TeamSetup,List<Player>,ToDoubleFunction<Player>)
+- {static} double average(TeamSetup,List<Player>,ToIntFunction<Player>)
+- {static} double tacticSkillShare(TeamSetup)
+~ {static} double averageTeamPassing(TeamSetup)
 - {static} double keeperSweepShare(TeamSetup)
+- {static} double stanceShare(Stance)
 - {static} double clamp(double,double,double)
 }
 
 class football.logic.Fatigue {
 + {static} double MIN_FACTOR
++ {static} double GOALKEEPER_MIN_FACTOR
 - <<Create>> Fatigue()
 + {static} double factor(Player)
 + {static} double averageFactor(TeamSetup)
@@ -162,8 +193,8 @@ class football.logic.MatchStatistics {
 - {static} int POSSESSION_PRIOR_ATTACKS
 - int homeShots
 - int awayShots
-- int homeShotsOnTarget
-- int awayShotsOnTarget
+- int homeSaves
+- int awaySaves
 - int homeYellowCards
 - int awayYellowCards
 - int homeRedCards
@@ -173,8 +204,8 @@ class football.logic.MatchStatistics {
 + {static} MatchStatistics calculate(List<MatchEvent>)
 + int getHomeShots()
 + int getAwayShots()
-+ int getHomeShotsOnTarget()
-+ int getAwayShotsOnTarget()
++ int getHomeSaves()
++ int getAwaySaves()
 + int getHomeYellowCards()
 + int getAwayYellowCards()
 + int getHomeRedCards()

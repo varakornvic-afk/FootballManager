@@ -62,8 +62,8 @@ class football.ui.SoundManager {
 + {static} double SOFT_VOLUME
 - {static} Map<String,Media> mediaCache
 - {static} Set<MediaPlayer> activeEffects
-- {static} Set<PauseTransition> pendingDelays
 - {static} List<Runnable> muteListeners
+- {static} Set<PauseTransition> pendingDelays
 - {static} MediaPlayer menuPlayer
 - {static} boolean menuWanted
 - {static} boolean muted
@@ -98,20 +98,63 @@ class football.ui.TacticHints {
 - {static} Tactic findTactic(String)
 - {static} Formation findFormation(String)
 - {static} void append(StringBuilder,String)
+~ {static} String forStance(Stance)
 }
 
 class football.util.PlayerRepository {
 + {static} List<Player> loadPlayersFromCSV(String)
++ {static} Map<Position,PositionFit> parseAlternatives(String)
 }
 
 class football.util.PlayerImageResolver {
+- {static} String DEFAULT_IMAGE
 - <<Create>> PlayerImageResolver()
 + {static} String getPlayerImagePath(String)
+}
+
+class football.ui.SelectionGuide {
+- {static} String COUNTER
+- {static} String POSSESSION
+- {static} String WIDE
+- {static} List<String> COMMON
+- <<Create>> SelectionGuide()
+~ {static} String subtitle(String)
+~ {static} String title(String)
+~ {static} List<String> forTactic(String)
+~ {static} List<String> common()
+}
+
+class football.ui.PitchLayout {
+- <<Create>> PitchLayout()
+~ {static} List<List<Slot>> rows(Formation)
+}
+
+class football.ui.PlayerCard {
++ {static} double ASPECT
+- {static} String BORDER_NORMAL
+- {static} String BORDER_SELECTED
+- {static} Map<String,Image> IMAGE_CACHE
+- Player player
++ <<Create>> PlayerCard(Player,double)
++ Player getPlayer()
++ void setSelected(boolean)
+- {static} Image imageFor(Player,double,double)
+}
+
+class football.util.CardStats {
++ {static} int COUNT
+- <<Create>> CardStats()
++ {static} String[] labels(Player)
++ {static} int[] values(Player)
++ {static} String abbreviation(Position)
++ {static} String positionTip(Player)
 }
 
 class football.model.Player
 interface football.model.Tactic
 abstract class football.model.Formation
+class football.model.Slot
+enum football.model.PositionFit
 
 javafx.scene.control.Button <|-- football.ui.SoundToggleButton
 javafx.scene.layout.StackPane <|-- football.ui.ImageBackgroundPanel
@@ -122,4 +165,9 @@ football.ui.EmojiText ..> football.ui.EmojiText$Segment
 football.util.PlayerRepository ..> football.model.Player
 football.ui.TacticHints o-- football.model.Tactic : TACTICS
 football.ui.TacticHints o-- football.model.Formation : FORMATIONS
+javafx.scene.layout.StackPane <|-- football.ui.PlayerCard
+football.ui.PlayerCard ..> football.util.CardStats
+football.ui.PitchLayout ..> football.model.Slot
+football.util.CardStats ..> football.model.PositionFit
+football.util.PlayerRepository ..> football.model.PositionFit
 @enduml
