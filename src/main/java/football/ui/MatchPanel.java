@@ -29,11 +29,12 @@ public class MatchPanel extends BorderPane {
     private final TextFlow matchLogArea = new TextFlow();
     private final Label scoreBoardLabel;
     private final Label matchTimeLabel;
+    private final BorderPane scorePanel;
     private final ImageBackgroundPanel logBackground;
     private final Color logTextColor;
 
     public MatchPanel(Runnable onPlay, Runnable onBack) {
-        BorderPane scorePanel = new BorderPane();
+        scorePanel = new BorderPane();
         scorePanel.setBackground(new Background(new BackgroundFill(Color.rgb(25, 35, 45), CornerRadii.EMPTY, Insets.EMPTY)));
         scorePanel.setPadding(new Insets(12, 20, 12, 20));
 
@@ -50,6 +51,7 @@ public class MatchPanel extends BorderPane {
         scorePanel.setCenter(scoreBoardLabel);
         scorePanel.setRight(matchTimeLabel);
         setTop(scorePanel);
+        setScoreBarVisible(false); // ก่อนเริ่มแข่งยังไม่แสดงแถบสกอร์/เวลา
 
         // ช่อง log เหตุการณ์ พร้อมภาพพื้นหลัง (ถ้าหาไฟล์ภาพไม่เจอ ใช้พื้นขาว + ตัวหนังสือดำแบบเดิม)
         // เริ่มด้วยภาพระหว่างแข่งเพื่อเช็คว่ามีไฟล์ภาพ แล้วค่อยสลับเป็นภาพก่อนเริ่ม (ถ้าไม่มีไฟล์ ก็ใช้ภาพแข่งไปก่อน)
@@ -104,6 +106,7 @@ public class MatchPanel extends BorderPane {
     public void resetToPreMatch() {
         clearLog();
         updateScoreBoard(0, 0, 0);
+        setScoreBarVisible(false); // ก่อนเตะยังไม่แสดงแถบสกอร์/เวลา
         showPreMatchBackground();
     }
 
@@ -111,6 +114,13 @@ public class MatchPanel extends BorderPane {
     public void updateScoreBoard(int homeGoals, int awayGoals, int minute) {
         scoreBoardLabel.setText(String.format("HOME  %d - %d  AWAY", homeGoals, awayGoals));
         matchTimeLabel.setText(String.format("⏱️ %d'", minute));
+        setScoreBarVisible(true);
+    }
+
+    /** แสดง/ซ่อนแถบสกอร์ด้านบน (ซ่อนแล้วไม่กินที่ ภาพพื้นหลังจะขยายเต็มด้านบน) */
+    private void setScoreBarVisible(boolean visible) {
+        scorePanel.setVisible(visible);
+        scorePanel.setManaged(visible);
     }
 
     /** เพิ่มข้อความหนึ่งบรรทัดลงใน log ของแมตช์ */

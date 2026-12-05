@@ -58,6 +58,7 @@ class football.ui.MatchPanel {
 - TextFlow matchLogArea
 - Label scoreBoardLabel
 - Label matchTimeLabel
+- BorderPane scorePanel
 - ImageBackgroundPanel logBackground
 - Color logTextColor
 + <<Create>> MatchPanel(Runnable,Runnable)
@@ -66,6 +67,7 @@ class football.ui.MatchPanel {
 + void showMatchBackground()
 + void resetToPreMatch()
 + void updateScoreBoard(int,int,int)
+- void setScoreBarVisible(boolean)
 + void appendColoredLog(String)
 }
 
