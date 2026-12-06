@@ -224,7 +224,7 @@ public class MatchEngine {
         }
 
         // ทีมรับเล่น Counter Attack: Defense ของแบ็กในสนามสูงกว่าค่ากลาง => หลังเหนียว ลดโอกาสทำประตูของฝั่งยิง
-        // ต่ำกว่าค่ากลาง => หลังรั่ว เพิ่มโอกาสให้ฝั่งยิง (ไม่มีแบ็กในสนามไม่คิด)
+        // (ได้เฉพาะโบนัส ต่ำกว่าค่ากลางไม่ถูกหัก; ไม่มีแบ็กในสนามไม่คิด)
         if (defender.getTactic() instanceof CounterAttack) {
             double fbDefense = averageDefense(defender, Position.FULLBACK);
             if (fbDefense > 0) {
