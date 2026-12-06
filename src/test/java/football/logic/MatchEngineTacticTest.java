@@ -190,7 +190,7 @@ class MatchEngineTacticTest {
 
         assertEquals(0.03, TacticalEdge.of(possessionIn433, opponent).formationFit(), EPS);
         assertEquals(-0.01, TacticalEdge.of(counterIn433, opponent).formationFit(), EPS);
-        assertEquals(0.01, TacticalEdge.of(versatile, opponent).formationFit(), EPS);
+        assertEquals(0.0, TacticalEdge.of(versatile, opponent).formationFit(), EPS);
     }
 
     @Test
@@ -252,11 +252,11 @@ class MatchEngineTacticTest {
     }
 
     @Test
-    void counterAttackGivesSharpStrikersASmallBonusOnly() {
-        Player sharpStriker = outfield("ST", Position.STRIKER, new int[]{3, 3, 3, 4, 7, 4});     // Shoot 7
-        Player sharpFrontwing = outfield("FW", Position.FRONTWING, new int[]{3, 3, 3, 4, 7, 4});
-        Player bluntStriker = outfield("BS", Position.STRIKER, new int[]{5, 5, 4, 4, 1, 5});     // Shoot 1
-        Player bluntFrontwing = outfield("BF", Position.FRONTWING, new int[]{5, 5, 4, 4, 1, 5});
+    void counterAttackGivesFastStrikersASmallBonusOnly() {
+        Player sharpStriker = outfield("ST", Position.STRIKER, new int[]{9, 3, 3, 4, 2, 3});     // Pace 9
+        Player sharpFrontwing = outfield("FW", Position.FRONTWING, new int[]{9, 3, 3, 4, 2, 3});
+        Player bluntStriker = outfield("BS", Position.STRIKER, new int[]{3, 5, 4, 4, 5, 3});     // Pace 3
+        Player bluntFrontwing = outfield("BF", Position.FRONTWING, new int[]{3, 5, 4, 4, 5, 3});
         TeamSetup counter = team("H", new CounterAttack(), Stance.NORMAL);
         TeamSetup wide = team("W", new WidePlay(), Stance.NORMAL);
         TeamSetup defender = team("A", new CounterAttack(), Stance.NORMAL);
@@ -268,37 +268,254 @@ class MatchEngineTacticTest {
         double bluntDiff = MatchEngine.shotConversionChance(counter, defender, bluntStriker)
                 - MatchEngine.shotConversionChance(counter, defender, bluntFrontwing);
 
-        // (7 - 3.8) * 0.01 = 0.032 => ชนเพดาน 0.03; FW และแผนอื่นไม่ได้โบนัสนี้
+        // (9 - 5.8) * 0.01 = 0.032 => ชนเพดาน 0.03; FW และแผนอื่นไม่ได้โบนัสนี้
         assertEquals(MatchEngine.COUNTER_STRIKER_MAX, counterBonus, EPS);
         assertEquals(0.0, otherTacticBonus, EPS);
-        // ST ที่ยิงต่ำกว่าค่าเฉลี่ยไม่ถูกหักเพิ่มจากโบนัสนี้
+        // ST ที่วิ่งช้ากว่าค่าเฉลี่ยไม่ถูกหักเพิ่มจากโบนัสนี้
         assertEquals(0.0, bluntDiff, EPS);
     }
 
     @Test
-    void possessionRewardsStrongPassingMidfieldersWithASmallBonus() {
+    void counterAttackGetsAFlatBonusOnEveryShot() {
+        Player shooter = outfield("S", Position.MIDFIELD, NORMAL);
+        TeamSetup counter = team("H", new CounterAttack(), Stance.NORMAL);
+        TeamSetup possession = team("P", new Possession(), Stance.NORMAL);
+        TeamSetup wide = team("W", new WidePlay(), Stance.NORMAL);
+        TeamSetup counterDefender = team("A", new CounterAttack(), Stance.NORMAL);
+
+        // เทียบกับแผนเดียวกันที่ไม่มีผลชนะทาง: Counter เจอ Counter vs Wide เจอ Wide
+        double counterVsCounter = MatchEngine.shotConversionChance(counter, counterDefender, shooter);
+        double wideVsWide = MatchEngine.shotConversionChance(wide, team("B", new WidePlay(), Stance.NORMAL), shooter);
+        double possessionVsPossession = MatchEngine.shotConversionChance(possession, team("C", new Possession(), Stance.NORMAL), shooter);
+
+        // Counter vs Counter: ผู้ยิงเป็นกองกลาง ไม่ได้โบนัส ST และมีโบนัสพื้นฐานของ Counter; คู่ที่เทียบมีแบ็ก Defense 4 ของ Counter ฝั่งรับอยู่ด้วย
+        assertEquals(wideVsWide + MatchEngine.COUNTER_CLINICAL_BONUS + MatchEngine.counterFullbackDefenseBonus(4) * -1,
+                counterVsCounter, EPS);
+        assertEquals(wideVsWide, possessionVsPossession - MatchEngine.POSSESSION_FWD_DEFENSE_MAX, EPS);
+    }
+
+    @Test
+    void counterAttackAlsoRewardsSharpShootingStrikersWithAnExtraSmallBonus() {
+        // Pace เท่ากัน (5 ต่ำกว่าค่ากลาง ไม่ได้โบนัส Pace) ต่าง Shoot เท่านั้น
+        Player sharp = outfield("S1", Position.STRIKER, new int[]{5, 3, 3, 4, 7, 2});   // Shoot 7
+        Player verySharp = outfield("S2", Position.STRIKER, new int[]{5, 2, 3, 3, 8, 3}); // Shoot 8
+        Player plain = outfield("S3", Position.STRIKER, new int[]{5, 4, 3, 4, 5, 3});   // Shoot 5 (Heading 3 เท่ากัน ไม่ให้โบนัสโหม่งของ Wide ปน)
+        TeamSetup counter = team("H", new CounterAttack(), Stance.NORMAL);
+        TeamSetup wide = team("W", new WidePlay(), Stance.NORMAL);
+        TeamSetup defender = team("A", new CounterAttack(), Stance.PARK_THE_BUS); // ลดโอกาสเข้า ไม่ให้ชนเพดานรวมของระบบ
+
+        double c7 = MatchEngine.shotConversionChance(counter, defender, sharp);
+        double c9 = MatchEngine.shotConversionChance(counter, defender, verySharp);
+        double c5 = MatchEngine.shotConversionChance(counter, defender, plain);
+        double w7 = MatchEngine.shotConversionChance(wide, defender, sharp);
+        double w5 = MatchEngine.shotConversionChance(wide, defender, plain);
+
+        // Shoot 7: (7 - 6.0) x 0.015 เพิ่มจากฝีมือผู้ยิงปกติของแผนอื่น
+        assertEquals((c7 - c5) - (w7 - w5), (7 - MatchEngine.NEUTRAL_ST_SHOOT) * MatchEngine.COUNTER_STRIKER_SHOOT_PER_POINT, EPS);
+        // Shoot 8: (8 - 6.0) x 0.015 = 0.03 => ชนเพดาน 0.02
+        double w9 = MatchEngine.shotConversionChance(wide, defender, verySharp);
+        assertEquals((c9 - c5) - (w9 - w5), MatchEngine.COUNTER_STRIKER_SHOOT_MAX, EPS);
+        // ST ยิงไม่คมกว่าค่ากลาง (Shoot 5) ไม่ถูกหัก: ต่างจากแผนอื่นแค่ผลชนะทางแผนที่ Wide ชนะ Counter กับโบนัสยิงเข้าพื้นฐานของ Counter
+        assertEquals(-MatchEngine.TACTIC_WIN_GOAL + MatchEngine.COUNTER_CLINICAL_BONUS, c5 - w5, EPS);
+        // เบากว่าโบนัส Pace
+        assertTrue(MatchEngine.COUNTER_STRIKER_SHOOT_MAX < MatchEngine.COUNTER_STRIKER_MAX);
+    }
+
+    @Test
+    void wideGainsMoreAttacksFromFastFrontwings() {
+        Formation f = new Formation343(); // มี FW 2 ตัว
+        TeamSetup opponent = team("A", new WidePlay(), Stance.NORMAL);
+        TeamSetup normal = teamOf("N", new WidePlay(), f, Stance.NORMAL, lineup("N", f, Map.of()), defaultKeeper("N"));
+        TeamSetup fast = teamOf("F", new WidePlay(), f, Stance.NORMAL,
+                lineup("F", f, Map.of(Position.FRONTWING, stats(9, 3, 3, 3))), defaultKeeper("F"));    // Pace 9
+        TeamSetup veryFast = teamOf("V", new WidePlay(), f, Stance.NORMAL,
+                lineup("V", f, Map.of(Position.FRONTWING, stats(10, 3, 3, 3))), defaultKeeper("V"));  // Pace 10
+        TeamSetup slow = teamOf("S", new WidePlay(), f, Stance.NORMAL,
+                lineup("S", f, Map.of(Position.FRONTWING, stats(2, 5, 4, 3))), defaultKeeper("S"));   // Pace 2
+        TeamSetup counterFast = teamOf("C", new CounterAttack(), f, Stance.NORMAL,
+                lineup("C", f, Map.of(Position.FRONTWING, stats(9, 3, 3, 3))), defaultKeeper("C"));
+
+        double base = TacticalEdge.of(normal, opponent).tacticSkill();
+        // (9 - 7.75) * 0.015
+        assertEquals((9 - TacticalEdge.NEUTRAL_FW_PACE) * TacticalEdge.WIDE_FW_PACE_PER_POINT,
+                TacticalEdge.of(fast, opponent).tacticSkill() - base, EPS);
+        // (10 - 7.75) * 0.015 = 0.034 => ชนเพดาน
+        assertEquals(TacticalEdge.WIDE_FW_PACE_MAX, TacticalEdge.of(veryFast, opponent).tacticSkill() - base, EPS);
+        // FW ช้าไม่ถูกหัก
+        assertEquals(0.0, TacticalEdge.of(slow, opponent).tacticSkill() - base, EPS);
+        // แผนอื่นไม่ได้โบนัสนี้
+        assertEquals(0.0, TacticalEdge.of(counterFast, opponent).tacticSkill(), EPS);
+        // ไม่แตะโอกาสยิงเข้า
+        Player shooter = outfield("S", Position.MIDFIELD, NORMAL);
+        assertEquals(MatchEngine.shotConversionChance(normal, opponent, shooter),
+                MatchEngine.shotConversionChance(fast, opponent, shooter), EPS);
+    }
+
+    @Test
+    void wideGainsMoreAttacksFromMidwingsWhoPassWellWithoutAnyPenalty() {
+        Formation f = new Formation442(); // MW 2 ตัว
+        TeamSetup opponent = team("A", new WidePlay(), Stance.NORMAL);
+        TeamSetup normal = teamOf("N", new WidePlay(), f, Stance.NORMAL, lineup("N", f, Map.of()), defaultKeeper("N")); // MW Passing 4
+        TeamSetup good = teamOf("G", new WidePlay(), f, Stance.NORMAL,
+                lineup("G", f, Map.of(Position.MIDWING, stats(4, 6, 3, 2))), defaultKeeper("G"));  // MW Passing 6
+        TeamSetup great = teamOf("H", new WidePlay(), f, Stance.NORMAL,
+                lineup("H", f, Map.of(Position.MIDWING, stats(4, 9, 3, 2))), defaultKeeper("H"));  // MW Passing 9
+        TeamSetup poor = teamOf("P", new WidePlay(), f, Stance.NORMAL,
+                lineup("P", f, Map.of(Position.MIDWING, stats(4, 1, 3, 2))), defaultKeeper("P"));  // MW Passing 1
+        TeamSetup counterGood = teamOf("C", new CounterAttack(), f, Stance.NORMAL,
+                lineup("C", f, Map.of(Position.MIDWING, stats(4, 6, 3, 2))), defaultKeeper("C"));
+
+        double base = TacticalEdge.of(normal, opponent).tacticSkill();
+        // (6 - 5.5) * 0.04
+        assertEquals((6 - TacticalEdge.NEUTRAL_MW_PASSING) * TacticalEdge.WIDE_MW_PASSING_PER_POINT,
+                TacticalEdge.of(good, opponent).tacticSkill() - base, EPS);
+        // (9 - 5.5) * 0.04 = 0.14 => ชนเพดาน
+        assertEquals(TacticalEdge.WIDE_MW_PASSING_MAX, TacticalEdge.of(great, opponent).tacticSkill() - base, EPS);
+        // MW จ่ายแย่ไม่ถูกหัก
+        assertEquals(0.0, TacticalEdge.of(poor, opponent).tacticSkill() - base, EPS);
+        // แผนอื่นไม่ได้โบนัสนี้
+        assertEquals(0.0, TacticalEdge.of(counterGood, opponent).tacticSkill(), EPS);
+        // เพดานของ MW สูงกว่าของแบ็ก
+        assertTrue(TacticalEdge.WIDE_MW_PASSING_MAX > TacticalEdge.WIDE_FB_PASSING_MAX);
+    }
+
+    @Test
+    void wideFrontwingPaceIgnoredWhenNoFrontwingOnPitch() {
+        Formation f = new Formation442(); // ไม่มี FRONTWING
+        TeamSetup opponent = team("A", new WidePlay(), Stance.NORMAL);
+        TeamSetup a = teamOf("A", new WidePlay(), f, Stance.NORMAL,
+                lineup("A", f, Map.of(Position.FRONTWING, stats(10, 3, 3, 3))), defaultKeeper("A"));
+        TeamSetup b = teamOf("B", new WidePlay(), f, Stance.NORMAL, lineup("B", f, Map.of()), defaultKeeper("B"));
+        assertEquals(TacticalEdge.of(b, opponent).tacticSkill(), TacticalEdge.of(a, opponent).tacticSkill(), EPS);
+    }
+
+    @Test
+    void possessionGainsMoreAttacksFromAStrongPassingTeam() {
+        Formation f = new Formation442();
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup plain = teamOf("P", new Possession(), f, Stance.NORMAL, lineup("P", f, Map.of()), defaultKeeper("P"));
+        TeamSetup good = teamOf("G", new Possession(), f, Stance.NORMAL,
+                lineup("G", f, Map.of(Position.MIDFIELD, stats(4, 6, 3, 2))), defaultKeeper("G")); // MF 2 ตัว Passing 6
+        TeamSetup great = teamOf("H", new Possession(), f, Stance.NORMAL,
+                lineup("H", f, Map.of(Position.MIDFIELD, stats(4, 9, 3, 2))), defaultKeeper("H")); // MF 2 ตัว Passing 9
+
+        // ทีมเฉลี่ย (10 คน Passing 4 + GK 3)/11 = 3.909 ต่ำกว่าค่ากลาง => ไม่ได้โบนัส
+        assertEquals(43.0 / 11, TacticalEdge.averageTeamPassing(plain), EPS);
+        assertEquals(0.0, TacticalEdge.of(plain, opponent).tacticSkill(), EPS);
+        // MF สองตัวเป็น 6: (47/11 - 4.2) x 0.10
+        assertEquals((47.0 / 11 - TacticalEdge.NEUTRAL_TEAM_PASSING) * TacticalEdge.POSSESSION_PASSING_PER_POINT,
+                TacticalEdge.of(good, opponent).tacticSkill(), EPS);
+        // MF สองตัวเป็น 9: (53/11 - 4.2) x 0.10
+        assertEquals((53.0 / 11 - TacticalEdge.NEUTRAL_TEAM_PASSING) * TacticalEdge.POSSESSION_PASSING_PER_POINT,
+                TacticalEdge.of(great, opponent).tacticSkill(), EPS);
+        // ทั้งทีมจ่ายเก่งมาก (Passing 9 ทั้ง 10 คน + GK 3 = 93/11 = 8.45) ชนเพดาน
+        TeamSetup allPassers = teamOf("Z", new Possession(), f, Stance.NORMAL,
+                lineup("Z", f, new int[]{2, 9, 3, 4, 4, 2}, Map.of()), defaultKeeper("Z"));
+        assertEquals(TacticalEdge.POSSESSION_PASSING_MAX, TacticalEdge.of(allPassers, opponent).tacticSkill(), EPS);
+        // เข้าส่วนแบ่งเหตุการณ์ของทีม (total รวมค่านี้)
+        assertTrue(TacticalEdge.of(great, opponent).total() > TacticalEdge.of(plain, opponent).total());
+    }
+
+    @Test
+    void passingTeamBonusCountsTheKeeperAndIgnoresOtherTactics() {
+        Formation f = new Formation442();
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup avgKeeper = teamOf("N", new Possession(), f, Stance.NORMAL, lineup("N", f, Map.of()), keeperWithPassing("N", 3));
+        TeamSetup passingKeeper = teamOf("G", new Possession(), f, Stance.NORMAL, lineup("G", f, Map.of()), keeperWithPassing("G", 9));
+
+        // 10 คน Passing 4 + GK 9 = 49/11 = 4.45
+        assertEquals(0.0, TacticalEdge.of(avgKeeper, opponent).tacticSkill(), EPS);
+        assertEquals((49.0 / 11 - TacticalEdge.NEUTRAL_TEAM_PASSING) * TacticalEdge.POSSESSION_PASSING_PER_POINT,
+                TacticalEdge.of(passingKeeper, opponent).tacticSkill(), EPS);
+        // Counter ไม่ได้โบนัสนี้ Wide ดูเฉพาะ Passing ของแบ็ก (ไม่นับ MF/GK): แบ็ก Passing 4 = (4 - 4.25) x 0.025
+        TeamSetup counterPasser = teamOf("H", new CounterAttack(), f, Stance.NORMAL,
+                lineup("H", f, Map.of(Position.MIDFIELD, stats(4, 9, 3, 2))), keeperWithPassing("H", 9));
+        TeamSetup widePasser = teamOf("W", new WidePlay(), f, Stance.NORMAL,
+                lineup("W", f, Map.of(Position.MIDFIELD, stats(4, 9, 3, 2))), keeperWithPassing("W", 9));
+        assertEquals(0.0, TacticalEdge.of(counterPasser, opponent).tacticSkill(), EPS);
+        assertEquals((4 - TacticalEdge.NEUTRAL_FB_PASSING) * TacticalEdge.WIDE_FB_PASSING_PER_POINT,
+                TacticalEdge.of(widePasser, opponent).tacticSkill(), EPS);
+    }
+
+    @Test
+    void possessionLinkupNeedsAPassingStrikerThenRewardsSharpFrontwings() {
+        Player shooter = outfield("S", Position.MIDFIELD, NORMAL);
+        Formation f = new Formation433(); // ST 1 ตัว FW 2 ตัว
+        TeamSetup defender = team("A", new Possession(), Stance.NORMAL); // แผนเดียวกัน ไม่มีผลชนะทาง
+        TeamSetup base = linkup("B", new Possession(), f, 3, 5);
+        double ref = MatchEngine.shotConversionChance(base, defender, shooter); // FW Shoot 5 = ค่ากลาง ไม่ได้โบนัส
+
+        // ST Passing 3 + FW Shoot 6 => (6 - 5) * 0.015
+        assertEquals(MatchEngine.POSSESSION_LINKUP_PER_POINT,
+                MatchEngine.shotConversionChance(linkup("C", new Possession(), f, 3, 6), defender, shooter) - ref, EPS);
+        // ST Passing 3 + FW Shoot 8 => (8 - 5) * 0.015 = 0.045 ชนเพดาน
+        assertEquals(MatchEngine.POSSESSION_LINKUP_MAX,
+                MatchEngine.shotConversionChance(linkup("D", new Possession(), f, 3, 8), defender, shooter) - ref, EPS);
+        // ST Passing 2 ไม่ผ่านเงื่อนไขแรก ต่อให้ FW ยิงคมก็ไม่ได้โบนัส
+        assertEquals(0.0,
+                MatchEngine.shotConversionChance(linkup("E", new Possession(), f, 2, 8), defender, shooter) - ref, EPS);
+        // FW ยิงต่ำกว่าค่ากลางไม่ถูกหัก
+        assertEquals(0.0,
+                MatchEngine.shotConversionChance(linkup("F", new Possession(), f, 3, 3), defender, shooter) - ref, EPS);
+        // แผนอื่นไม่ได้โบนัสนี้
+        TeamSetup counterDefender = team("G", new CounterAttack(), Stance.NORMAL);
+        assertEquals(MatchEngine.shotConversionChance(linkup("H", new CounterAttack(), f, 3, 5), counterDefender, shooter),
+                MatchEngine.shotConversionChance(linkup("I", new CounterAttack(), f, 3, 8), counterDefender, shooter), EPS);
+    }
+
+    @Test
+    void possessionLinkupAlsoGivesMoreAttacksOnlyWhenStrikerPassesAndFrontwingsShootWell() {
+        Formation f = new Formation433();
+        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
+        // ทีมอ้างอิง: FW Shoot 5 (ค่ากลาง) จึงไม่ได้โบนัสนี้ ใช้เทียบค่า Passing ทั้งทีมเท่ากัน
+        double base = TacticalEdge.of(linkup("B", new Possession(), f, 3, 5), opponent).tacticSkill();
+        double sharp = TacticalEdge.of(linkup("C", new Possession(), f, 3, 6), opponent).tacticSkill();
+        double veryShar = TacticalEdge.of(linkup("D", new Possession(), f, 3, 9), opponent).tacticSkill();
+        double lowPass = TacticalEdge.of(linkup("E", new Possession(), f, 2, 9), opponent).tacticSkill();
+        double passingGap = lowPass - base; // ST Passing 2 ต่ำกว่า 3: ต่างจาก base แค่ Passing เฉลี่ยทั้งทีม (ไม่มีโบนัสคู่ ST-FW)
+
+        // FW Shoot 6: (6 - 5.0) x 0.015 เพิ่มจากฐาน (Passing ทั้งทีมของสองทีมนี้เท่ากันเพราะต่างกันที่ Shoot เท่านั้น)
+        assertEquals(TacticalEdge.POSSESSION_LINKUP_SHARE_PER_POINT, sharp - base, EPS);
+        // FW Shoot 9: (9 - 5.0) x 0.015 = 0.06 => ชนเพดาน 0.03
+        assertEquals(TacticalEdge.POSSESSION_LINKUP_SHARE_MAX, veryShar - base, EPS);
+        // ST Passing 2 ไม่ผ่านเงื่อนไขแรก ไม่ได้โบนัสคู่ แม้ FW ยิงคม
+        assertTrue(lowPass < veryShar, "pair bonus requires ST passing >= 3");
+        assertEquals(0.0, passingGap, EPS);
+    }
+
+    @Test
+    void possessionLinkupIgnoredWhenNoFrontwingOnPitch() {
+        Player shooter = outfield("S", Position.MIDFIELD, NORMAL);
+        Formation f = new Formation442(); // ไม่มี FW
+        TeamSetup defender = team("A", new Possession(), Stance.NORMAL);
+        TeamSetup passer = teamOf("P", new Possession(), f, Stance.NORMAL,
+                lineup("P", f, Map.of(Position.STRIKER, stats(4, 3, 3, 2), Position.FRONTWING, stats(4, 3, 2, 4))), defaultKeeper("P"));
+        TeamSetup plain = teamOf("N", new Possession(), f, Stance.NORMAL,
+                lineup("N", f, Map.of(Position.STRIKER, stats(4, 2, 3, 2))), defaultKeeper("N"));
+        assertEquals(MatchEngine.shotConversionChance(plain, defender, shooter),
+                MatchEngine.shotConversionChance(passer, defender, shooter), EPS);
+    }
+
+    /** ST Passing/FW Shoot ตามกำหนด; defense เท่ากันหมดเพื่อไม่ให้โบนัส Defense ของกองหน้าปนเข้ามา */
+    private static TeamSetup linkup(String prefix, Tactic tactic, Formation f, int stPassing, int fwShoot) {
+        // stats(pace, passing, heading, defense): shoot = 20 - ที่เหลือ
+        int[] st = stats(4, stPassing, 3, 2);
+        int heading = 20 - 4 - 3 - 2 - fwShoot; // ให้ shoot = fwShoot
+        int[] fw = stats(4, 3, heading, 2);
+        return teamOf(prefix, tactic, f, Stance.NORMAL,
+                lineup(prefix, f, Map.of(Position.STRIKER, st, Position.FRONTWING, fw)), defaultKeeper(prefix));
+    }
+
+    @Test
+    void possessionPassingDoesNotChangeGoalConversion() {
         Player shooter = outfield("S", Position.STRIKER, NORMAL);
         Formation f = new Formation442();
-        TeamSetup defender = team("A", new Possession(), Stance.NORMAL); // แผนเดียวกัน ไม่มีผลชนะทาง
+        TeamSetup defender = team("A", new Possession(), Stance.NORMAL);
         TeamSetup plain = teamOf("P", new Possession(), f, Stance.NORMAL, lineup("P", f, Map.of()), defaultKeeper("P"));
-        TeamSetup creative = teamOf("C", new Possession(), f, Stance.NORMAL,
-                lineup("C", f, Map.of(Position.MIDFIELD, stats(4, 9, 3, 2))), defaultKeeper("C")); // MF Passing 9
-        TeamSetup counterCreative = teamOf("D", new CounterAttack(), f, Stance.NORMAL,
-                lineup("D", f, Map.of(Position.MIDFIELD, stats(4, 9, 3, 2))), defaultKeeper("D"));
-        TeamSetup counterPlain = teamOf("E", new CounterAttack(), f, Stance.NORMAL, lineup("E", f, Map.of()), defaultKeeper("E"));
-
-        double possessionBonus = MatchEngine.shotConversionChance(creative, defender, shooter)
-                - MatchEngine.shotConversionChance(plain, defender, shooter);
-        // Counter Attack ไม่ได้โบนัสนี้ (เทียบ Counter เจอ Counter ไม่มีผลชนะทาง)
-        TeamSetup counterDefender = team("B", new CounterAttack(), Stance.NORMAL);
-        double counterDiff = MatchEngine.shotConversionChance(counterCreative, counterDefender, shooter)
-                - MatchEngine.shotConversionChance(counterPlain, counterDefender, shooter);
-
-        // (9 - 6.7) * 0.01 = 0.023 => ชนเพดาน 0.02
-        assertEquals(MatchEngine.POSSESSION_PASSING_MAX, possessionBonus, EPS);
-        assertEquals(0.0, counterDiff, EPS);
-        // MF จ่ายธรรมดา (Passing 4 ต่ำกว่าค่าเฉลี่ย) ไม่ได้โบนัสและไม่ถูกหัก
-        assertEquals(4.0, MatchEngine.averageMidfieldPassing(plain), EPS);
+        TeamSetup great = teamOf("H", new Possession(), f, Stance.NORMAL,
+                lineup("H", f, Map.of(Position.MIDFIELD, stats(4, 9, 3, 2))), defaultKeeper("H"));
+        assertEquals(MatchEngine.shotConversionChance(plain, defender, shooter),
+                MatchEngine.shotConversionChance(great, defender, shooter), EPS);
     }
 
     @Test
@@ -316,8 +533,14 @@ class MatchEngineTacticTest {
         double weakDiff = MatchEngine.shotConversionChance(wide, defender, weakAir)
                 - MatchEngine.shotConversionChance(wide, defender, weakAirFrontwing);
 
-        // (6 - 3.5) * 0.01 = 0.025 => ชนเพดาน 0.02; FW ไม่ได้ ST ที่โหม่งต่ำไม่โดนหัก
+        // (6 - 3.5) * 0.02 = 0.05 => เท่าเพดาน 0.05; FW ไม่ได้ ST ที่โหม่งต่ำไม่โดนหัก
         assertEquals(MatchEngine.WIDE_HEADING_MAX, wideBonus, EPS);
+        // Heading 5 อยู่ในเพดาน: (5 - 3.5) * 0.02 = 0.03
+        Player mid = outfield("MS", Position.STRIKER, new int[]{3, 3, 5, 4, 5, 4});
+        Player midFrontwing = outfield("MF", Position.FRONTWING, new int[]{3, 3, 5, 4, 5, 4});
+        assertEquals((5 - MatchEngine.NEUTRAL_ST_HEADING) * MatchEngine.WIDE_HEADING_PER_POINT,
+                MatchEngine.shotConversionChance(wide, defender, mid)
+                        - MatchEngine.shotConversionChance(wide, defender, midFrontwing), EPS);
         assertEquals(0.0, weakDiff, EPS);
         assertTrue(counter.getTactic() instanceof CounterAttack);
     }
@@ -432,8 +655,11 @@ class MatchEngineTacticTest {
         double possessionShoots = MatchEngine.shotConversionChance(possession, counter, possession.getStarters().get(1));
 
         // ตัวผู้ยิง/แนวรับเหมือนกัน ต่างกันแค่ผลชนะทาง (+3 จุด vs -3 จุด)
-        // และ Possession ได้โบนัสกองหน้าที่ Defense 4 สูงกว่าค่ากลางเต็มเพดาน (Counter ได้ 0 เพราะแบ็ก Defense 4 = ค่ากลาง)
-        assertEquals(2 * MatchEngine.TACTIC_WIN_GOAL - MatchEngine.POSSESSION_FWD_DEFENSE_MAX,
+        // และ Possession ได้โบนัสกองหน้าที่ Defense 4 สูงกว่าค่ากลางเต็มเพดาน 
+        // Counter ป้องกันด้วยแบ็ก Defense 4 ต่ำกว่าค่ากลาง 4.8 => หลังรั่ว Possession ยิงเข้าง่ายขึ้น
+        // และ Counter ได้โบนัสยิงเข้าพื้นฐาน (COUNTER_CLINICAL_BONUS) ทุกลูกยิง
+        assertEquals(2 * MatchEngine.TACTIC_WIN_GOAL - MatchEngine.POSSESSION_FWD_DEFENSE_MAX
+                        + MatchEngine.counterFullbackDefenseBonus(4) + MatchEngine.COUNTER_CLINICAL_BONUS,
                 counterShoots - possessionShoots, EPS);
     }
 
@@ -447,7 +673,7 @@ class MatchEngineTacticTest {
         TeamSetup sharp = teamOf("B", new CounterAttack(), f, Stance.NORMAL,
                 lineup("B", f, Map.of(Position.STRIKER, stats(7, 3, 4, 1))), defaultKeeper("B"));
 
-        // ST: Pace 7 / Heading 4 เทียบ CB 4 / 4 => ((3 + 0) / 2 - 0.5) = 1.0 แต้ม; ST ปกติ => -0.5 แต้ม
+        // ST: Pace 7 / Heading 4 เทียบ CB 4 / 4 => ((3 + 0) / 2 - 0.3) = 1.2 แต้ม; ST ปกติ => -0.3 แต้ม
         double diff = TacticalEdge.of(sharp, defender).duels() - TacticalEdge.of(normal, defender).duels();
 
         assertEquals(1.5 * TacticalEdge.DUEL_SHARE_PER_POINT, diff, EPS);
@@ -460,12 +686,12 @@ class MatchEngineTacticTest {
         TeamSetup defender = teamOf("D", new CounterAttack(), defendF, Stance.NORMAL, lineup("D", defendF, Map.of()), defaultKeeper("D"));
         TeamSetup normal = teamOf("A", new CounterAttack(), attackF, Stance.NORMAL, lineup("A", attackF, Map.of()), defaultKeeper("A"));
         TeamSetup quick = teamOf("B", new CounterAttack(), attackF, Stance.NORMAL,
-                lineup("B", attackF, Map.of(Position.FRONTWING, stats(5, 4, 4, 4))), defaultKeeper("B"));
+                lineup("B", attackF, Map.of(Position.FRONTWING, stats(5, 3, 4, 4))), defaultKeeper("B")); // Pace 5 Shoot 4
 
-        // FW Pace 5 เทียบ FB 4 => ต่าง 1 แต้ม (เพิ่มขึ้นจาก 0 แต้ม)
+        // ค่าผสมของ FW = (Pace+Shoot)/2 : (5+4)/2 = 4.5 เทียบ (4+4)/2 = 4 => เพิ่ม 0.5 แต้ม
         double diff = TacticalEdge.of(quick, defender).duels() - TacticalEdge.of(normal, defender).duels();
 
-        assertEquals(1.0 * TacticalEdge.DUEL_SHARE_PER_POINT, diff, EPS);
+        assertEquals(0.5 * TacticalEdge.DUEL_SHARE_PER_POINT, diff, EPS);
     }
 
     @Test
@@ -477,10 +703,16 @@ class MatchEngineTacticTest {
         TeamSetup creative = teamOf("B", new CounterAttack(), attackF, Stance.NORMAL,
                 lineup("B", attackF, Map.of(Position.MIDWING, stats(4, 6, 4, 4))), defaultKeeper("B"));
 
-        // MW Passing 6 เทียบ MF Defense 4 => ต่าง 2 แต้ม (เพิ่มขึ้นจาก 0 แต้ม)
+        // MW Passing 6 เทียบ MF Defense 4 (และค่าผสมคู่ MW-FB เพิ่มด้วย) => duel รวมต้องดีขึ้น
+        // (ไม่เทียบค่าตรง ๆ เพราะผลรวมของทีมค่าพลัง 4 ล้วนชนเพดานรวม)
         double diff = TacticalEdge.of(creative, defender).duels() - TacticalEdge.of(normal, defender).duels();
 
-        assertEquals(2.0 * TacticalEdge.DUEL_SHARE_PER_POINT, diff, EPS);
+        assertTrue(diff > 0);
+        // เพดานของผลที่เพิ่มได้: MW-MF (Passing +2) + MW-FB (ค่าผสม +1) + กลางสู้กลาง (Passing เฉลี่ย +1 ถึง +2)
+        double most = TacticalEdge.MW_MF_WEIGHT * 2.0 * TacticalEdge.DUEL_SHARE_PER_POINT
+                + TacticalEdge.MW_FB_WEIGHT * 1.0 * TacticalEdge.DUEL_SHARE_PER_POINT
+                + TacticalEdge.MIDFIELD_PASSING_WEIGHT * 2.0 * TacticalEdge.DUEL_SHARE_PER_POINT;
+        assertTrue(diff <= most + EPS);
     }
 
     @Test
@@ -501,31 +733,13 @@ class MatchEngineTacticTest {
         TeamSetup defender = teamOf("D", new CounterAttack(), f, Stance.NORMAL,
                 lineup("D", f, Map.of(Position.CENTER_BACK, stats(2, 3, 2, 8))), defaultKeeper("D"));
         TeamSetup attacker = teamOf("A", new CounterAttack(), f, Stance.NORMAL,
-                lineup("A", f, Map.of(Position.STRIKER, stats(8, 3, 5, 1), Position.MIDWING, stats(4, 8, 2, 2))),
+                lineup("A", f, Map.of(Position.STRIKER, stats(8, 3, 5, 1), Position.MIDWING, stats(4, 8, 2, 2),
+                        Position.CENTER_BACK, stats(2, 3, 2, 8))), // CB แกร่งของเราด้วย: ไม่ให้โบนัส CB ติดลบทำให้ไม่ถึงเพดาน
                 defaultKeeper("A"));
 
         double duels = TacticalEdge.of(attacker, defender).duels();
 
         assertEquals(TacticalEdge.DUELS_TOTAL_MAX, duels, EPS);
-    }
-
-    // ความเข้ากับแผนของตัวผู้เล่น
-
-    @Test
-    void startersThatFitTheTacticBetterThanTheBenchGiveAnEdge() {
-        // CounterAttack วัดจาก pace: ตัวจริงเร็ว สำรองช้า
-        TeamSetup wellPicked = team("H", new CounterAttack(), new Formation442(), Stance.NORMAL,
-                FAST, SLOW, slotPositions(new Formation442()));
-        TeamSetup poorlyPicked = team("H", new CounterAttack(), new Formation442(), Stance.NORMAL,
-                SLOW, FAST, slotPositions(new Formation442()));
-        TeamSetup opponent = team("A", new CounterAttack(), Stance.NORMAL);
-
-        double good = TacticalEdge.of(wellPicked, opponent).squadFit();
-        double bad = TacticalEdge.of(poorlyPicked, opponent).squadFit();
-
-        assertTrue(good > 0);
-        assertTrue(good <= TacticalEdge.FIT_SHARE_MAX + EPS);
-        assertTrue(bad < 0);
     }
 
     // GK ที่ Pace + Defense สูงออกมาตัดบอลได้
@@ -567,110 +781,9 @@ class MatchEngineTacticTest {
         assertEquals(TacticalEdge.KEEPER_SWEEP_MAX, TacticalEdge.of(extreme, opponent).keeperSweeping(), EPS);
     }
 
-    // ค่าส่งของผู้รักษาประตูมีผลกับแผน Possession
-
     private static TeamSetup teamWithKeeper(String prefix, Tactic tactic, Player keeper) {
         Formation f = new Formation442();
         return teamOf(prefix, tactic, f, Stance.NORMAL, lineup(prefix, f, Map.of()), keeper);
-    }
-
-    @Test
-    void possessionGainsFromAKeeperWhoPassesWell() {
-        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
-        TeamSetup good = teamWithKeeper("G", new Possession(), keeperWithPassing("G", 5));
-
-        assertEquals(2 * TacticalEdge.KEEPER_SHARE_PER_POINT, TacticalEdge.of(good, opponent).keeperPassing(), EPS);
-    }
-
-    @Test
-    void possessionLosesFromAKeeperWhoPassesPoorly() {
-        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
-        TeamSetup poor = teamWithKeeper("P", new Possession(), keeperWithPassing("P", 2));
-
-        assertEquals(-TacticalEdge.KEEPER_SHARE_PER_POINT, TacticalEdge.of(poor, opponent).keeperPassing(), EPS);
-    }
-
-    @Test
-    void possessionIsNeutralForAKeeperWithAveragePassing() {
-        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
-        TeamSetup average = teamWithKeeper("N", new Possession(), keeperWithPassing("N", 3));
-
-        assertEquals(0.0, TacticalEdge.of(average, opponent).keeperPassing(), EPS);
-        assertEquals(0.0, TacticalEdge.of(team("D", new Possession(), Stance.NORMAL), opponent).keeperPassing(), EPS); // defaultKeeper passing 3
-    }
-
-    @Test
-    void keeperPassingBonusIsCapped() {
-        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
-        TeamSetup extreme = teamWithKeeper("E", new Possession(), keeperWithPassing("E", 10)); // +7 แต้ม แต่ติดเพดาน
-        assertEquals(TacticalEdge.KEEPER_SHARE_MAX, TacticalEdge.of(extreme, opponent).keeperPassing(), EPS);
-    }
-
-    @Test
-    void counterAttackAndWidePlayIgnoreKeeperPassing() {
-        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
-
-        for (Tactic tactic : List.of(new CounterAttack(), new WidePlay())) {
-            TeamSetup passer = teamWithKeeper("H", tactic, keeperWithPassing("H", 8));
-            assertEquals(0.0, TacticalEdge.of(passer, opponent).keeperPassing(), EPS, tactic.getName());
-        }
-    }
-
-    @Test
-    void keeperPassingFeedsIntoTheTotalAndNothingElse() {
-        TeamSetup opponent = team("A", new Possession(), Stance.NORMAL);
-        TeamSetup average = teamWithKeeper("N", new Possession(), keeperWithPassing("N", 3));
-        TeamSetup good = teamWithKeeper("G", new Possession(), keeperWithPassing("G", 5));
-
-        double diff = TacticalEdge.of(good, opponent).total() - TacticalEdge.of(average, opponent).total();
-
-        assertEquals(2 * TacticalEdge.KEEPER_SHARE_PER_POINT, diff, EPS);
-    }
-
-    @Test
-    void anEvenSquadGetsNoFitBonusRegardlessOfTheTactic() {
-        TeamSetup opponent = team("A", new CounterAttack(), Stance.NORMAL);
-
-        // ตัวจริง/สำรองค่าพลังเท่ากันและสัดส่วนตำแหน่งเหมือนกัน => 0 ไม่ว่าแผนจะวัดจาก Pace, Passing หรือ Heading
-        for (Tactic tactic : List.of(new CounterAttack(), new Possession(), new WidePlay())) {
-            TeamSetup even = team("H", tactic, new Formation442(), Stance.NORMAL);
-            assertEquals(0.0, TacticalEdge.of(even, opponent).squadFit(), EPS, tactic.getName());
-        }
-    }
-
-    @Test
-    void widePlayRewardsWingersWithGoodPassing() {
-        Tactic wide = new WidePlay();
-        Player passingWinger = new Player("W1", Position.MIDWING, 3, 7, 2, 4, 6, 2);
-        Player plainWinger = new Player("W2", Position.MIDWING, 3, 3, 2, 4, 6, 6);
-        Player midfielder = new Player("M1", Position.MIDFIELD, 3, 7, 2, 4, 6, 2);
-
-        assertEquals(2 + 7, wide.fitScore(passingWinger));
-        assertTrue(wide.fitScore(passingWinger) > wide.fitScore(plainWinger));
-        // กองกลางธรรมดาที่ Passing สูงไม่ได้โบนัสนี้
-        assertEquals(2, wide.fitScore(midfielder));
-    }
-
-    @Test
-    void possessionRewardsMidfieldersWithGoodPassing() {
-        Tactic possession = new Possession();
-        Player midfielder = new Player("M1", Position.MIDFIELD, 3, 7, 2, 4, 6, 2);
-        Player winger = new Player("W1", Position.MIDWING, 3, 7, 2, 4, 6, 2);
-
-        assertEquals(7 + 7 / 2, possession.fitScore(midfielder));
-        assertEquals(7, possession.fitScore(winger)); // ตำแหน่งอื่นได้เฉพาะ Passing ปกติ
-    }
-
-    @Test
-    void counterAttackRewardsFastForwards() {
-        Tactic counter = new CounterAttack();
-        Player striker = new Player("S1", Position.STRIKER, 8, 3, 3, 4, 2, 4);
-        Player frontwing = new Player("F1", Position.FRONTWING, 8, 3, 3, 4, 2, 4);
-        Player centreBack = new Player("C1", Position.CENTER_BACK, 8, 3, 3, 4, 2, 4);
-
-        assertEquals(8 + 8 / 2, counter.fitScore(striker));
-        assertEquals(8 + 8 / 2, counter.fitScore(frontwing));
-        assertEquals(8, counter.fitScore(centreBack));
     }
 
     // Stance
@@ -723,30 +836,35 @@ class MatchEngineTacticTest {
         assertTrue(MatchEngine.homeEventShare(weak, strong) >= MatchEngine.MIN_SHARE - EPS);
     }
 
-    // ลงผิดตำแหน่ง
+    // ลงผิดตำแหน่ง: ค่าพลังของคนนั้นลดตามระดับความผิด
+
+    private static int countWithFactor(TeamSetup t, double factor) {
+        return (int) t.getStarters().stream().filter(p -> Math.abs(t.performanceFactor(p) - factor) < EPS).count();
+    }
 
     @Test
-    void exactSlotLineupHasNoPositionPenalty() {
+    void exactSlotLineupKeepsFullStats() {
         for (Formation f : List.of(new Formation442(), new Formation433(), new Formation343(), new Formation532())) {
             TeamSetup t = team("H", new CounterAttack(), f, Stance.NORMAL);
-            assertEquals(0.0, TacticalEdge.outOfPositionPenalty(t), EPS, f.getName());
+            assertEquals(11, countWithFactor(t, 1.0), f.getName());
         }
     }
 
     @Test
-    void playingTheSameGroupOutOfPositionCostsHalf() {
-        // 4-4-2 ต้องการ MF 2 + MW 2 : ใส่ MF 4 แทน (กลางทั้งคู่) => ผิด 2 คน กลุ่มเดียวกัน
+    void aPlayerWithoutAnAlternativePositionIsRedEvenOnTheSameLine() {
+        // 4-4-2 ต้องการ MF 2 + MW 2 : ใส่ MF 4 แทน (แถวกลางเหมือนกัน) => 2 คนยืนผิดช่องแต่แถวเดียวกัน
         Formation f = new Formation442();
         List<Position> positions = new ArrayList<>(slotPositions(f));
         positions.replaceAll(p -> p == Position.MIDWING ? Position.MIDFIELD : p);
         TeamSetup t = team("H", new CounterAttack(), f, Stance.NORMAL, NORMAL, NORMAL, positions);
 
-        assertEquals(2 * TacticalEdge.OUT_OF_POSITION_SAME_GROUP, TacticalEdge.outOfPositionPenalty(t), EPS);
+        // ผู้เล่นที่ไม่มีตำแหน่งสำรองกำหนดไว้ ยืนผิดช่องถือว่าแดง (75%) แม้อยู่แถวเดียวกัน
+        assertEquals(2, countWithFactor(t, PositionFit.POOR.factor()));
     }
 
     @Test
-    void playingAcrossGroupsCostsFull() {
-        // 4-4-2 ต้องการ CB 2 : ใส่ ST แทน 2 คน => ข้ามกลุ่ม
+    void playingOnAnotherLineKeepsSeventyFivePercent() {
+        // 4-4-2 ต้องการ CB 2 : ใส่ ST แทน 2 คน => ข้ามแถว
         Formation f = new Formation442();
         List<Position> positions = new ArrayList<>(slotPositions(f));
         int replaced = 0;
@@ -758,16 +876,20 @@ class MatchEngineTacticTest {
         }
         TeamSetup t = team("H", new CounterAttack(), f, Stance.NORMAL, NORMAL, NORMAL, positions);
 
-        assertEquals(2 * TacticalEdge.OUT_OF_POSITION_CROSS_GROUP, TacticalEdge.outOfPositionPenalty(t), EPS);
+        assertEquals(2, countWithFactor(t, PositionFit.POOR.factor()));
     }
 
     @Test
-    void positionPenaltyIsCapped() {
+    void anOutOfPositionTeamIsWeakerThanAnInPositionTeam() {
         Formation f = new Formation442();
+        TeamSetup inPosition = team("H", new CounterAttack(), f, Stance.NORMAL);
         List<Position> allStrikers = Collections.nCopies(10, Position.STRIKER);
-        TeamSetup t = team("H", new CounterAttack(), f, Stance.NORMAL, NORMAL, NORMAL, allStrikers);
+        TeamSetup outOfPosition = team("H", new CounterAttack(), f, Stance.NORMAL, NORMAL, NORMAL, allStrikers);
+        TeamSetup opponent = team("A", new CounterAttack(), f, Stance.NORMAL);
 
-        assertEquals(TacticalEdge.OUT_OF_POSITION_MAX, TacticalEdge.outOfPositionPenalty(t), EPS);
+        assertEquals(3, countWithFactor(outOfPosition, 1.0)); // GK + ช่อง ST 2 ช่องที่ยืนถูก
+        assertTrue(MatchEngine.defenseBlock(outOfPosition) < MatchEngine.defenseBlock(inPosition));
+        assertTrue(TacticalEdge.of(outOfPosition, opponent).total() < TacticalEdge.of(inPosition, opponent).total());
     }
 
     @Test
@@ -775,7 +897,7 @@ class MatchEngineTacticTest {
         TeamSetup t = team("H", new CounterAttack(), Stance.NORMAL);
         TeamSetup tenMen = t.withoutPlayer(t.getStarters().get(1));
 
-        assertEquals(0.0, TacticalEdge.outOfPositionPenalty(tenMen), EPS);
+        assertEquals(10, countWithFactor(tenMen, 1.0));
     }
 
     // ผลจริงในหลายแมตช์

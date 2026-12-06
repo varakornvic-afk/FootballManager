@@ -62,20 +62,20 @@ class TeamSetupTest {
     }
 
     @Test
-    void playersInTheirOwnPositionGetNoPenalty() {
+    void playersInTheirOwnPositionStayThere() {
         TeamSetup s = setup(lineup(), bench());
         for (Player p : s.getStarters()) {
-            assertEquals(p.getPosition(), s.assignedPosition(p));
+            assertEquals(p.getPosition(), s.slotOf(p).getPosition());
         }
     }
 
     @Test
-    void outOfPositionPlayerIsPenalisedByDistance() {
+    void unmatchedPositionGoesToTheNearestSlot() {
         List<Player> l = lineup();
         l.set(10, outfield("FW1", FRONTWING)); // ไม่มีช่อง Frontwing ใน 4-4-2 ต้องไปลง Striker
         TeamSetup s = setup(l, bench());
         Player fw = find(l, "FW1");
-        assertEquals(STRIKER, s.assignedPosition(fw));
+        assertEquals(STRIKER, s.slotOf(fw).getPosition());
     }
 
     @Test
@@ -113,12 +113,5 @@ class TeamSetupTest {
         assertEquals(2, s.getBench().size());
         assertThrows(IllegalStateException.class,
                 () -> s.withSubstitution(find(l, "FB1"), find(b, "BFW")));
-    }
-
-    @Test
-    void positionFactorsAreOrderedByDistance() {
-        assertEquals(1.0, TeamSetup.positionFactor(0), 1e-9);
-        assertTrue(TeamSetup.positionFactor(1) > TeamSetup.positionFactor(2));
-        assertTrue(TeamSetup.positionFactor(2) > TeamSetup.positionFactor(3));
     }
 }

@@ -4,16 +4,22 @@ skinparam nodesep 40
 skinparam ranksep 60
 
 class football.logic.AwayTeamAI {
++ {static} int FORCE_SUB_STAMINA
 - <<Create>> AwayTeamAI()
 + {static} TeamSetup adaptAtHalftime(TeamSetup,Tactic,int,int,int)
 ~ {static} Formation formationFor(Tactic,Tactic)
 + {static} Player findCardReplacement(TeamSetup,Player)
+- {static} Player bestFreshReplacement(TeamSetup,Player,int)
+- {static} boolean isPoorFit(TeamSetup,Player,Player)
 + {static} TeamSetup applySubstitution(TeamSetup,Player,Player)
 }
 
 class football.logic.TeamSetupFactory {
 - <<Create>> TeamSetupFactory()
++ {static} Tactic tacticByName(String)
++ {static} Formation formationByName(String)
 + {static} TeamSetup createHome(String,String,List<Player>,List<Player>)
++ {static} TeamSetup createHome(String,String,Map<Slot,Player>,List<Player>)
 + {static} TeamSetup createRandomAway()
 }
 
@@ -29,8 +35,18 @@ class football.logic.SubInfo {
 + <<Create>> SubInfo(String,String,boolean)
 }
 
+class football.logic.SubstitutionAdvisor {
++ {static} int YELLOW_CARD_PENALTY
+- <<Create>> SubstitutionAdvisor()
++ {static} Player[] recommend(Map<Slot,Player>,List<Player>,Set<Player>,Set<String>)
+~ {static} Player bestReplacement(Player,Slot,List<Player>,Set<Player>)
+- {static} boolean better(Player,Player,Position)
+- {static} boolean isKeeper(Player)
+}
+
 class football.model.TeamSetup
 class football.model.Player
+class football.model.Slot
 
 football.logic.AwayTeamAI ..> football.model.TeamSetup
 football.logic.AwayTeamAI ..> football.model.Player
@@ -38,4 +54,9 @@ football.logic.TeamSetupFactory ..> football.model.TeamSetup
 football.logic.AwayTeamAI ..> football.model.Stance
 football.logic.SubstitutionDetector ..> football.logic.SubInfo
 football.logic.SubstitutionDetector ..> football.model.Player
+football.logic.SubstitutionAdvisor ..> football.model.TeamSetup
+football.logic.SubstitutionAdvisor ..> football.model.Player
+football.logic.SubstitutionAdvisor ..> football.model.Slot
+football.logic.AwayTeamAI ..> football.logic.SubstitutionAdvisor
+football.logic.TeamSetupFactory ..> football.model.Slot
 @enduml

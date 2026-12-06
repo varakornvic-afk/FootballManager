@@ -31,7 +31,7 @@ final class TacticHints {
         return tactic.getDescription() + " | ชนะทาง: " + wins + " | แพ้ทาง: " + loses;
     }
 
-    /** เช่น "ถนัดแผน Possession | เสี่ยงสูงเมื่อเจอแผนที่ชนะทาง" หรือ "ยืดหยุ่น ใช้ได้ทุกแผน | เสี่ยงต่ำ..." */
+    /** เช่น "ถนัดแผน Possession | เสียหนักเมื่อเจอแผนที่เราแพ้ทาง" หรือ "ยืดหยุ่น ใช้ได้ทุกแผน | เสียน้อยเมื่อเจอแผนที่เราแพ้ทาง" */
     static String forFormation(String name) {
         Formation formation = findFormation(name);
         if (formation == null) return null;
@@ -41,8 +41,8 @@ final class TacticHints {
         }
         String style = suits != null ? "ถนัดแผน " + suits : "ยืดหยุ่น ใช้ได้ทุกแผน";
         String risk = formation.getExposure() < LOW_EXPOSURE
-                ? "เสี่ยงต่ำเมื่อเจอแผนที่ชนะทาง"
-                : "เสี่ยงสูงเมื่อเจอแผนที่ชนะทาง";
+                ? "เสียน้อยเมื่อเจอแผนที่เราแพ้ทาง"
+                : "เสียหนักเมื่อเจอแผนที่เราแพ้ทาง";
         return style + " | " + risk;
     }
 

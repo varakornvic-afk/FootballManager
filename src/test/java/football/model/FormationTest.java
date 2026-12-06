@@ -43,9 +43,9 @@ class FormationTest {
     @Test
     void versatileFormationFitsEveryTacticTheSame() {
         Formation f = new Formation442();
-        assertEquals(1.05, f.fitFor(new CounterAttack()), DELTA);
-        assertEquals(1.05, f.fitFor(new Possession()), DELTA);
-        assertEquals(1.05, f.fitFor(new WidePlay()), DELTA);
+        assertEquals(1.00, f.fitFor(new CounterAttack()), DELTA);
+        assertEquals(1.00, f.fitFor(new Possession()), DELTA);
+        assertEquals(1.00, f.fitFor(new WidePlay()), DELTA);
     }
 
     @Test

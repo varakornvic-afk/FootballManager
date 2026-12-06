@@ -20,8 +20,8 @@ class MatchStatisticsTest {
 
         assertEquals(0, stats.getHomeShots());
         assertEquals(0, stats.getAwayShots());
-        assertEquals(0, stats.getHomeShotsOnTarget());
-        assertEquals(0, stats.getAwayShotsOnTarget());
+        assertEquals(0, stats.getHomeSaves());
+        assertEquals(0, stats.getAwaySaves());
         assertEquals(50, stats.getHomePossessionPercent());
         assertEquals(50, stats.getAwayPossessionPercent());
     }
@@ -35,7 +35,7 @@ class MatchStatisticsTest {
     }
 
     @Test
-    void goalsSavesAndPenaltiesCountAsShotsOnTarget() {
+    void goalsSavesAndPenaltiesCountAsShots() {
         List<MatchEvent> events = List.of(
                 event("Home", EventType.GOAL, ""),
                 event("Home", EventType.SAVE, ""),
@@ -44,21 +44,33 @@ class MatchStatisticsTest {
         MatchStatistics stats = MatchStatistics.calculate(events);
 
         assertEquals(2, stats.getHomeShots());
-        assertEquals(2, stats.getHomeShotsOnTarget());
         assertEquals(1, stats.getAwayShots());
-        assertEquals(1, stats.getAwayShotsOnTarget());
     }
 
     @Test
-    void scoringChanceTextCountsAsShotButNotOnTarget() {
+    void savesBelongToTheGoalkeeperOfTheOpposingTeam() {
+        MatchStatistics stats = MatchStatistics.calculate(List.of(
+                event("Home", EventType.SAVE, "Shot saved by GK"),      // GK ทีมเยือนเซฟ
+                event("Home", EventType.SAVE, "Shot saved by GK"),
+                event("Away", EventType.SAVE, "Shot saved by GK"),      // GK ทีมเหย้าเซฟ
+                event("Away", EventType.PENALTY, "Penalty saved by GK"), // จุดโทษถูกเซฟ
+                event("Home", EventType.GOAL, "GOAL!"),                 // ประตูไม่นับเป็นเซฟ
+                event("Away", EventType.PENALTY, "Penalty scored")));   // จุดโทษเข้าไม่นับเป็นเซฟ
+
+        assertEquals(2, stats.getHomeSaves());
+        assertEquals(2, stats.getAwaySaves());
+    }
+
+    @Test
+    void scoringChanceTextCountsAsShotButNotASave() {
         MatchStatistics stats = MatchStatistics.calculate(List.of(
                 event("Home", EventType.FOUL, "Messi creates a clear scoring chance"),
                 event("Away", EventType.FOUL, "Haaland builds up an attack")));
 
         assertEquals(1, stats.getHomeShots());
-        assertEquals(0, stats.getHomeShotsOnTarget());
+        assertEquals(0, stats.getHomeSaves());
         assertEquals(1, stats.getAwayShots());
-        assertEquals(0, stats.getAwayShotsOnTarget());
+        assertEquals(0, stats.getAwaySaves());
     }
 
     @Test

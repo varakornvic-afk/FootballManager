@@ -21,6 +21,11 @@ public enum Position {
         this.wide = wide;
     }
 
+    /** true = ตำแหน่งริม (FULLBACK, MIDWING, FRONTWING) */
+    public boolean isWide() {
+        return wide;
+    }
+
     /** ระยะห่าง = ต่างกันกี่แถว + (ต่างริม/กลางไหม 1 หรือ 0) GOALKEEPER เทียบได้กับ GOALKEEPER เท่านั้น */
     public int distanceTo(Position other) {
         if (this == GOALKEEPER || other == GOALKEEPER) {

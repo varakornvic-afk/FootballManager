@@ -27,27 +27,57 @@ class football.ui.MainMenuPanel {
 class football.ui.SquadPanel {
 - {static} String BACKGROUND_PATH
 - {static} int OVERLAY_ALPHA
-- {static} Map<String,String> POSITION_ABBR
+- {static} double CARD_WIDTH
+- {static} double CARD_HEIGHT
+- {static} double NATURAL_W
+- {static} double NATURAL_H
+- {static} int POOL_COLUMNS
+- {static} int POOL_SIZE
+- {static} int BENCH_SIZE
+- {static} String POOL_SPOT
+- {static} String COUNT_STYLE_BASE
+- {static} String COUNT_STYLE_NORMAL
+- {static} String COUNT_STYLE_COMPLETE
+- {static} String PANEL_STYLE
+~ {static} String PITCH_STYLE
+~ {static} String EMPTY_SLOT_STYLE
+- {static} String EMPTY_BENCH_STYLE
+~ {static} String CHIP_STYLE
 - ComboBox<String> tacticComboBox
-- ObservableList<Player> poolListModel
-- ObservableList<Player> starterListModel
-- ObservableList<Player> benchListModel
-- ListView<Player> poolJList
+- ComboBox<String> formationComboBox
+- List<Player> pool
+- Map<Slot,Player> pitch
+- Player[] bench
+- Formation formation
+- Player selected
+- FlowPane poolBox
+- VBox pitchBox
+- HBox benchBox
 - Label statusCountLabel
 - BiConsumer<TeamSetup,TeamSetup> onSquadConfirmed
 + <<Create>> SquadPanel(BiConsumer<TeamSetup,TeamSetup>)
 + void startNewDraftSession()
-- void movePlayer(ListView<Player>,ObservableList<Player>,ObservableList<Player>,int)
+- Object originOf(Player)
+- Player occupantAt(Object)
+- void removeFrom(Object,Player)
+- void putAt(Object,Player)
+- {static} boolean canStand(Player,Object)
+- void placeSelectedAt(Object)
+- void onSpotClicked(Object)
+- void onPoolCardClicked(Player)
+- void onFormationChanged()
 - void handleAutoSelect()
 - void handleConfirmSquad()
-- {static} void installHints(ComboBox<String>,Function<String,String>)
-- TitledPane createWrappedListPanel(String,ListView<Player>)
-- void updateCounts()
-}
-
-class football.ui.SquadPanel$CompactPlayerCell {
-# void updateItem(Player,boolean)
-- {static} String compact(String)
+- void showInfo(String)
+- void refresh()
+- List<List<Slot>> pitchRows()
+~ {static} int mismatchLevel(Player,Slot)
+~ {static} String chipColor(int)
+~ {static} Tooltip positionTooltip(String)
+~ {static} String mismatchTip(Player,Slot,int)
+- VBox spotNode(Player,String,int,String,boolean,Runnable)
+- TitledPane titledBox(String,javafx.scene.Node)
+~ {static} void installHints(ComboBox<String>,Function<String,String>)
 }
 
 class football.ui.MatchPanel {
@@ -55,19 +85,26 @@ class football.ui.MatchPanel {
 - {static} String MATCH_BACKGROUND_PATH
 - {static} int PREMATCH_OVERLAY_ALPHA
 - {static} int MATCH_OVERLAY_ALPHA
+- {static} double LOG_PANEL_ALPHA
+- {static} double LOG_PANEL_WIDTH_RATIO
+- {static} double LOG_PANEL_MIN_WIDTH
+- {static} double LOG_PANEL_MAX_WIDTH
+- {static} double LOG_FONT_WIDTH_DIVISOR
+- {static} double LOG_FONT_MIN
+- {static} double LOG_FONT_MAX
 - TextFlow matchLogArea
 - Label scoreBoardLabel
 - Label matchTimeLabel
-- BorderPane scorePanel
 - ImageBackgroundPanel logBackground
 - Color logTextColor
+- DoubleProperty logFontSize
 + <<Create>> MatchPanel(Runnable,Runnable)
+- {static} double clamp(double,double,double)
 + void clearLog()
 + void showPreMatchBackground()
 + void showMatchBackground()
 + void resetToPreMatch()
 + void updateScoreBoard(int,int,int)
-- void setScoreBarVisible(boolean)
 + void appendColoredLog(String)
 }
 
@@ -76,7 +113,9 @@ class football.ui.MatchController {
 - MatchPanel view
 - PopupManager popups
 - TeamSetup homeTeamSetup
+- TeamSetup awayTeamSetup
 - TeamSetup homeOriginalSetup
+- TeamSetup awayOriginalSetup
 - Match currentMatch
 - UiTimer liveTimer
 - List<UiTimer> pendingTimers
@@ -84,12 +123,15 @@ class football.ui.MatchController {
 - int currentEventIndex
 - boolean isSecondHalfRunning
 - List<MatchEvent> h1Events
+- List<MatchEvent> h2Events
 - List<MatchEvent> allMatchEvents
 - int liveHomeGoals
+- int liveAwayGoals
 - int homeSubsUsed
 - int awaySubsUsed
 - Set<String> yellowCardPlayers
 - Set<Player> redCardedPlayers
+- Set<Player> homeRedCardedPlayers
 - Set<Player> subbedOutPlayers
 + <<Create>> MatchController(Stage,MatchPanel)
 + void setTeams(TeamSetup,TeamSetup)
@@ -98,7 +140,6 @@ class football.ui.MatchController {
 - void recordSubbedOut(List<Player>,List<Player>)
 - void restoreStamina(TeamSetup)
 + void stop()
-+ boolean isMatchInProgress()
 + boolean confirmLeaveMatch()
 - UiTimer newPendingTimer(int,Runnable)
 + void runMatchSimulation()
@@ -111,6 +152,8 @@ class football.ui.MatchController {
 - String handleGoal(MatchEvent,String,String,String,boolean)
 - String handleSave(MatchEvent,String,String,boolean)
 - String handleRedCard(MatchEvent,String,String,String,boolean)
+- void offerSubAfterRedCard(String)
+- void endByForfeit(String,boolean)
 - void handleYellowCard(MatchEvent,String,String,boolean)
 - String findKeeperName(TeamSetup)
 - void openMidMatchSubDialog()
@@ -120,28 +163,61 @@ class football.ui.MatchController {
 }
 
 class football.ui.HalfTimeDialog {
-- TeamSetup updatedTeamSetup
-- boolean confirmed
+- {static} double CARD_WIDTH
+- {static} double CARD_HEIGHT
+- {static} double NATURAL_W
+- {static} double NATURAL_H
+- {static} int MAX_SUBS
+- {static} String BACKGROUND_PATH
+- {static} double VEIL_ALPHA
+- {static} String TINT_HOME
+- {static} String TINT_AWAY
+- {static} String PANEL_STYLE
+- {static} String EMPTY_SLOT_HINT
+- TeamSetup currentSetup
+- Set<String> yellowCardPlayers
 - int currentSubsUsed
 - int newSubsMadeInSession
 - Set<Player> subbedOutPlayers
-- TitledPane subPanel
+- Formation formation
+- Map<Slot,Player> workingLineup
+- List<Player> bench
+- Player outSel
+- Player inSel
+- VBox pitchBox
+- FlowPane benchBox
+- Label hintLabel
+- Label quotaLabel
+- ToggleButton recommendBtn
+- ToggleButton opponentBtn
+- Region tint
+- Label recLabel
+- ComboBox<String> formCombo
+- ComboBox<Stance> stanceCombo
+- boolean ignoreFormationEvents
+- Set<Player> homeSentOff
+- TeamSetup updatedTeamSetup
+- boolean confirmed
 + <<Create>> HalfTimeDialog(Stage,TeamSetup,TeamSetup,Set<String>,Set<Player>,int)
-- void showMessage(Alert.AlertType,String,String)
-- {static} Text boldText(String)
-- {static} Text blueText(String)
-- {static} Text plainText(String)
-- String getPanelSubTitle(int)
-- void updateComboBoxModels(ComboBox<Player>,ComboBox<Player>,List<Player>,List<Player>,Set<String>)
++ <<Create>> HalfTimeDialog(Stage,TeamSetup,TeamSetup,Set<String>,Set<Player>,int,Set<Player>)
+- int usedTotal()
+- {static} boolean isGk(Player)
+- {static} boolean compatible(Player,Player)
+- boolean quotaFull()
+- void onPitchClicked(Player)
+- void swapPositions(Player,Player)
+- void onEmptySlotClicked(Slot)
+- void onBenchClicked(Player)
+- void trySwap()
+- void onFormationChanged(String,String)
+- void refresh()
+- VBox spotNode(Player,String,int,String,boolean,boolean,Runnable)
+- HBox buildOpponentView(TeamSetup)
+- {static} String scoutText(TeamSetup)
+- {static} void installStanceHints(ComboBox<Stance>)
 + TeamSetup getUpdatedTeamSetup()
 + boolean isConfirmed()
 + int getUpdatedSubsUsed()
-}
-
-class football.ui.HalfTimeDialog$PlayerCell {
-- Set<String> yellowCards
-~ <<Create>> PlayerCell(Set<String>)
-# void updateItem(Player,boolean)
 }
 
 class football.ui.EventPopupDialog {
@@ -169,6 +245,27 @@ class football.ui.PopupManager {
 + void cancelAll()
 }
 
+class football.ui.FormationGuideDialog {
+- {static} double STRONG_FIT
+- {static} double BALANCED_FIT
+- {static} double VERY_POOR_FIT
+- {static} List<Tactic> TACTICS
+- {static} List<Formation> FORMATIONS
+- {static} String CURRENT_BG
+- {static} String CELL_PAD
+- <<Create>> FormationGuideDialog(Window,String,String)
+- {static} String symbol(double)
+- {static} Label cell(String,boolean)
+~ {static} Button infoButton(Supplier<Window>,Supplier<String>,Supplier<String>)
+}
+
+class football.ui.SelectionGuideDialog {
+- {static} double WIDTH
+- <<Create>> SelectionGuideDialog(Window,String)
+- {static} VBox lines(List<String>)
+~ {static} Button infoButton(Supplier<Window>,Supplier<String>)
+}
+
 class football.logic.Match
 class football.logic.MatchStatistics
 class football.model.TeamSetup
@@ -181,14 +278,14 @@ class football.ui.SoundToggleButton
 class football.ui.TacticHints
 class football.ui.EmojiText
 class football.ui.ImageBackgroundPanel
+class football.ui.PlayerCard
+class football.ui.PitchLayout
+class football.ui.SelectionGuide
+class football.logic.SubstitutionAdvisor
 
 javafx.stage.Stage <|-- football.ui.EventPopupDialog
 javafx.stage.Stage <|-- football.ui.HalfTimeDialog
-football.ui.HalfTimeDialog +.. football.ui.HalfTimeDialog$PlayerCell
-javafx.scene.control.ListCell <|-- football.ui.HalfTimeDialog$PlayerCell
 football.ui.ImageBackgroundPanel <|-- football.ui.SquadPanel
-football.ui.SquadPanel +.. football.ui.SquadPanel$CompactPlayerCell
-javafx.scene.control.ListCell <|-- football.ui.SquadPanel$CompactPlayerCell
 javafx.scene.layout.BorderPane <|-- football.ui.MatchPanel
 javafx.stage.Stage <|-- football.ui.MatchSummaryDialog
 javafx.scene.layout.StackPane <|-- football.ui.MainMenuPanel
@@ -222,6 +319,19 @@ football.ui.MatchPanel --> football.ui.ImageBackgroundPanel : logBackground
 football.ui.MatchPanel ..> football.ui.EmojiText
 football.ui.MatchPanel ..> football.ui.SoundToggleButton
 football.ui.MainMenuPanel ..> football.ui.SoundToggleButton
+javafx.stage.Stage <|-- football.ui.FormationGuideDialog
+javafx.stage.Stage <|-- football.ui.SelectionGuideDialog
+football.ui.SquadPanel ..> football.ui.FormationGuideDialog
+football.ui.SquadPanel ..> football.ui.SelectionGuideDialog
+football.ui.SquadPanel ..> football.ui.PlayerCard
+football.ui.SquadPanel ..> football.ui.PitchLayout
+football.ui.HalfTimeDialog ..> football.ui.FormationGuideDialog
+football.ui.HalfTimeDialog ..> football.ui.SelectionGuideDialog
+football.ui.HalfTimeDialog ..> football.ui.PlayerCard
+football.ui.HalfTimeDialog ..> football.ui.PitchLayout
+football.ui.HalfTimeDialog ..> football.logic.SubstitutionAdvisor
+football.ui.SelectionGuideDialog ..> football.ui.SelectionGuide
 hide football.ui.MatchController fields
 hide football.ui.SquadPanel fields
+hide football.ui.HalfTimeDialog fields
 @enduml
