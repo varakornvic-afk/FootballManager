@@ -17,16 +17,10 @@ abstract class football.model.Formation {
 # {static} double POOR_FIT
 # {static} double VERSATILE_FIT
 - String name
-- int attack
-- int control
-- int defense
 - double exposure
-# <<Create>> Formation(String,int,int,int,double)
+# <<Create>> Formation(String,double)
 + {abstract}double fitFor(Tactic)
 + String getName()
-+ int getAttack()
-+ int getControl()
-+ int getDefense()
 + double getExposure()
 + {abstract}SlotLayout getSlots()
 + List<Slot> getLineupSlots()
@@ -123,7 +117,6 @@ class football.model.TeamSetup {
 + TeamSetup withStance(Stance)
 + TeamSetup withSubstitution(Player,Player)
 + TeamSetup withoutPlayer(Player)
-+ TeamSetup withLineup(Formation,Stance,List<Player>,List<Player>)
 + TeamSetup withLineupSlots(Formation,Stance,Map<Slot,Player>,List<Player>)
 + Tactic getTactic()
 + Formation getFormation()

@@ -10,8 +10,8 @@ import football.model.TeamSetup;
  */
 public final class Fatigue {
     public static final double MIN_FACTOR = 0.7;
-    /** ผู้รักษาประตูเหนื่อยทุกเซฟ จึงกำหนดค่าต่ำสุดไว้สูงกว่าผู้เล่นสนาม (ลดได้สูงสุด 15%) */
-    public static final double GOALKEEPER_MIN_FACTOR = 0.85;
+    /** ผู้รักษาประตูเหนื่อยทุกเซฟ จึงกำหนดค่าต่ำสุดไว้สูงกว่าผู้เล่นสนาม (ลดได้สูงสุด 25%) */
+    public static final double GOALKEEPER_MIN_FACTOR = 0.75;
 
     private Fatigue() { }
 

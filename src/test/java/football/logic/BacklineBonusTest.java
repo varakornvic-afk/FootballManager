@@ -93,19 +93,62 @@ class BacklineBonusTest {
         assertEquals(0.0, MatchEngine.averageShoot(t, Position.FRONTWING), EPS); // 4-4-2 ไม่มี FRONTWING
     }
 
-    // Wide Play: Heading ของ CB ทีมรับลดโบนัสโหม่งของ ST
+    // กองกลาง (MF): Shoot เฉลี่ยเกินค่ากลางช่วยยิงไกล แยกจากแนวหลัง
+
+    private static TeamSetup midfieldTeam(String prefix, int[] midfieldStats) {
+        Formation f = new Formation442();
+        List<Player> starters = new ArrayList<>();
+        starters.add(new GoalKeeper(prefix + "GK", 2, 3, 2, 3, 2, 3, 9));
+        int n = 0;
+        for (Position pos : Position.values()) {
+            if (pos == Position.GOALKEEPER) continue;
+            for (int i = 0; i < f.getSlots().count(pos); i++) {
+                int[] q = pos == Position.MIDFIELD ? midfieldStats : BAL;
+                starters.add(new Player(prefix + n++, pos, q[0], q[1], q[2], q[3], q[4], q[5]));
+            }
+        }
+        List<Player> bench = new ArrayList<>();
+        for (int i = 0; i < 5; i++) bench.add(new Player(prefix + "B" + i, starters.get(1 + 2 * i).getPosition(), 4, 4, 4, 4, 4, 4));
+        return TeamSetup.create(new CounterAttack(), f, Stance.NORMAL, starters, bench);
+    }
+
+    @Test
+    void midfieldShootAboveTheNeutralValueHelpsTheWholeTeamAndIsCapped() {
+        TeamSetup defender = team("D", new CounterAttack(), BAL, BAL);
+        TeamSetup neutral = midfieldTeam("N", SHOOT_3);   // เฉลี่ย 3.0 = ค่ากลาง ไม่ได้โบนัส
+        TeamSetup four = midfieldTeam("F", BAL);          // Shoot 4: (4 - 3.0) x 0.03
+        TeamSetup eight = midfieldTeam("E", SHOOT_8);     // เกินเพดาน
+        TeamSetup low = midfieldTeam("L", SHOOT_1);       // ต่ำกว่าค่ากลางไม่ถูกหัก
+
+        double base = chance(neutral, defender, Position.STRIKER);
+        assertEquals(MatchEngine.MIDFIELD_SHOOT_PER_POINT, chance(four, defender, Position.STRIKER) - base, EPS);
+        assertEquals(MatchEngine.MIDFIELD_SHOOT_MAX, chance(eight, defender, Position.STRIKER) - base, EPS);
+        assertEquals(0.0, chance(low, defender, Position.STRIKER) - base, EPS);
+    }
+
+    // Wide Play: Heading ของ CB ทีมรับเกินค่ากลางลดโอกาสยิงเข้าของ ST ต่ำกว่าค่ากลางเพิ่ม (โทษเบากว่าโบนัส)
 
     private static final int[] CB_HEAD_5 = {4, 4, 5, 4, 3, 4};   // ค่ากลาง ไม่ลด
     private static final int[] CB_HEAD_6 = {4, 4, 6, 4, 2, 4};
     private static final int[] CB_HEAD_8 = {3, 3, 8, 4, 2, 4};
 
     @Test
-    void strongHeadingCentreBacksReduceTheWidePlayStrikerBonus() {
+    void strongHeadingCentreBacksLowerTheWidePlayStrikerChance() {
         TeamSetup attacker = team("A", new WidePlay(), BAL, BAL);
         double neutral = chance(attacker, team("N", new CounterAttack(), BAL, CB_HEAD_5), Position.STRIKER);
         double six = chance(attacker, team("S", new CounterAttack(), BAL, CB_HEAD_6), Position.STRIKER);
 
         assertEquals(MatchEngine.WIDE_CB_HEADING_PER_POINT, neutral - six, EPS);
+    }
+
+    @Test
+    void weakHeadingCentreBacksRaiseTheWidePlayStrikerChanceWithALighterCap() {
+        TeamSetup attacker = team("A", new WidePlay(), BAL, BAL);
+        double neutral = chance(attacker, team("N", new CounterAttack(), BAL, CB_HEAD_5), Position.STRIKER);
+        double weak = chance(attacker, team("W", new CounterAttack(), BAL, BAL), Position.STRIKER); // Heading 4: (4-5) x 0.04 = -0.04 => ชนเพดานโทษ
+
+        assertEquals(MatchEngine.WIDE_CB_HEADING_PENALTY_MAX, weak - neutral, EPS);
+        assertTrue(MatchEngine.WIDE_CB_HEADING_PENALTY_MAX < MatchEngine.WIDE_CB_HEADING_MAX);
     }
 
     @Test

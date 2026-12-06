@@ -107,7 +107,7 @@ class CentreDuelTest {
 
     @Test
     void midfieldDefenseCountsMoreThanPaceAgainstWingers() {
-        TeamSetup creative = team("C", Map.of(MIDWING, n -> player(n, MIDWING, 4, 8, 2, 4))); // MW_ATTACK = 6
+        TeamSetup creative = team("C", Map.of(MIDWING, n -> player(n, MIDWING, 6, 8, 1, 4))); // MW_ATTACK = 0.6x6 + 0.4x8 = 6.8 (ไม่ชนเพดานคู่)
         TeamSetup base = plain("S"); // MF Pace 4 / Defense 4
         TeamSetup tougher = team("T", Map.of(MIDFIELD, n -> player(n, MIDFIELD, 4, 4, 3, 5))); // Defense +1
         TeamSetup faster = team("F", Map.of(MIDFIELD, n -> player(n, MIDFIELD, 5, 4, 3, 4)));  // Pace +1

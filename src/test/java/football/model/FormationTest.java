@@ -13,13 +13,6 @@ class FormationTest {
     };
 
     @Test
-    void everyFormationTotalsFifteen() {
-        for (Formation f : all) {
-            assertEquals(15, f.getAttack() + f.getControl() + f.getDefense());
-        }
-    }
-
-    @Test
     void specialistFitsItsOwnTactic() {
         assertEquals(1.15, new Formation532().fitFor(new CounterAttack()), DELTA);
         assertEquals(1.15, new Formation433().fitFor(new Possession()), DELTA);

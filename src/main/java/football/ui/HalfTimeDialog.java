@@ -8,6 +8,7 @@ import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -43,6 +44,8 @@ public class HalfTimeDialog extends Stage {
     private static final double NATURAL_W = 760;
     private static final double NATURAL_H = 540;
     private static final int MAX_SUBS = 3;
+    private static final String HINT_STYLE_NORMAL = "-fx-text-fill: #333333;";
+    private static final String HINT_STYLE_FULL = "-fx-text-fill: #d32f2f; -fx-font-weight: bold;";
     // พื้นหลัง: รูปสนามกีฬาเดียวกับหน้าเลือกตัว ทับด้วยแผ่นขาวโปร่งให้ภาพจาง (ปรับความจางที่ VEIL_ALPHA: 0 = ภาพเต็มสี, 1 = ขาวทึบ)
     private static final String BACKGROUND_PATH = "/image/squad_bg.png";
     private static final double VEIL_ALPHA = 0.55;
@@ -249,9 +252,21 @@ public class HalfTimeDialog extends Stage {
         return starter == null || sub == null || isGk(starter) == isGk(sub);
     }
 
+    /** ป้ายแจ้งเมื่อพยายามเปลี่ยนตัวหลังโควตาเต็ม */
+    private void showQuotaFullAlert() {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION,
+                "เปลี่ยนตัวครบ " + MAX_SUBS + " คนแล้ว ไม่สามารถเปลี่ยนเพิ่มได้");
+        alert.setTitle("No substitutions left");
+        alert.setHeaderText(null);
+        alert.initOwner(this);
+        alert.showAndWait();
+    }
+
     private boolean quotaFull() {
         if (usedTotal() >= MAX_SUBS) {
             hintLabel.setText("No substitutions left (" + usedTotal() + "/" + MAX_SUBS + " used).");
+            hintLabel.setStyle(HINT_STYLE_FULL);
+            showQuotaFullAlert();
             return true;
         }
         return false;
@@ -436,7 +451,10 @@ public class HalfTimeDialog extends Stage {
             benchBox.getChildren().add(spotNode(p, "🟥", -1, null, false, true, null));
         }
 
+        boolean full = usedTotal() >= MAX_SUBS;
         quotaLabel.setText("Subs used: " + usedTotal() + "/" + MAX_SUBS);
+        quotaLabel.setStyle(full ? "-fx-font-weight: bold; -fx-text-fill: #d32f2f;" : "-fx-font-weight: bold;");
+        hintLabel.setStyle(full ? HINT_STYLE_FULL : HINT_STYLE_NORMAL); // โควตาเต็ม = ข้อความ hint สีแดงตัวหนา
     }
 
     /** การ์ด (หรือกรอบประถ้าว่าง) กับป้ายใต้การ์ด: ป้ายบนสนามสีตามความเหมาะกับช่อง (level -1 = ดำ) */

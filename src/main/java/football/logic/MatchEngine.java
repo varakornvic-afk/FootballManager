@@ -19,54 +19,45 @@ public class MatchEngine {
 
     // "goal chance" = โอกาสที่การยิงปกติจะเป็นประตู (ฐาน 35% เหมือนเดิม)
     static final double BASE_GOAL_CHANCE = 0.35;
-    static final double ATTACK_VS_DEFENSE_GOAL = 0.01; // ต่อ 1 แต้มที่ attack ของฟอร์เมชันผู้ยิงสูงกว่า defense ของฟอร์เมชันทีมรับ
     static final double TACTIC_WIN_GOAL = 0.03;       // ผู้ยิงชนะทางแผนผู้รับ: เข้าง่ายขึ้น (แพ้ทาง: ยากขึ้น)
     static final double STANCE_GOAL = 0.12;           // ทีมรับเล่น ALL_OUT_ATTACK: เสียง่ายขึ้น, PARK_THE_BUS: เสียยากขึ้น
     // ฝีมือผู้ยิง (Shoot) สู้แนวรับของทีมรับ (Defense เฉลี่ยของตัวสนาม + Saving ของ GK)
     static final double SHOT_SKILL_PER_POINT = 0.04;
     static final double SHOT_SKILL_MAX = 0.15;
     static final double NEUTRAL_SHOOT = 3.8;          // Shoot เฉลี่ยของผู้เล่นสนามในพูล
-    static final double KEEPER_BLOCK_WEIGHT = 0.6;     // น้ำหนักของ GK (Saving หารสอง) ในแนวรับรวม ที่เหลือเป็น Defense เฉลี่ยของตัวสนาม
-    static final double NEUTRAL_BLOCK = 4.3;          // แนวรับเฉลี่ยของพูล: 0.4 x Defense เฉลี่ย 3.9 + 0.6 x (Saving GK เฉลี่ย 9.25 / 2) = 4.3
-    // แผน Counter Attack ยิงน้อยแต่โหด: ทุกลูกยิงของทีมที่เล่นแผนนี้เข้าง่ายขึ้นเล็กน้อย (ไม่ขึ้นกับผู้เล่น ได้เฉพาะโบนัส)
-    static final double COUNTER_CLINICAL_BONUS = 0.02;
-    // โบนัสแผน Counter Attack: กองหน้าตัวเป้า (STRIKER) ที่ Pace สูงกว่าค่าเฉลี่ยวิ่งสวนกลับไวขึ้น ได้ลูกยิงดีขึ้น (ได้เฉพาะโบนัส ไม่มีโทษ)
-    static final double COUNTER_STRIKER_PER_POINT = 0.01;
-    static final double COUNTER_STRIKER_MAX = 0.03;
-    static final double NEUTRAL_ST_PACE = 5.8;        // Pace เฉลี่ยของ STRIKER ในพูลนักเตะ
+    static final double KEEPER_BLOCK_WEIGHT = 0.6;     // น้ำหนักของ Saving GK (หารสอง) ในแนวรับตอนยิง: GK คนเดียวที่ต้านลูกยิง Defense ตัวสนามไม่นับ
+    static final double NEUTRAL_BLOCK = 2.775;        // แนวรับเฉลี่ยของพูล: 0.6 x (Saving GK เฉลี่ย 9.25 / 2) = 2.775
+    // โบนัสแผน Counter Attack: Pace เฉลี่ยของกองหน้าตัวเป้า (STRIKER) ทุกตัวในสนามสูงกว่าค่ากลางสูง ๆ วิ่งสวนกลับไวขึ้น
+    // ลูกยิงของ ST ดีขึ้น (ต้องเลือก ST เร็วทั้งคู่ถึงได้มาก ได้เฉพาะโบนัส ไม่มีโทษ)
+    static final double COUNTER_STRIKER_PER_POINT = 0.06;
+    static final double COUNTER_STRIKER_MAX = 0.08;
+    static final double NEUTRAL_ST_PACE = 6.5;        // เริ่มได้โบนัสเมื่อ Pace เฉลี่ยของ ST เกิน 6.5
     // Counter Attack: ST ที่ยิงคม (Shoot สูง) จบจังหวะสวนกลับได้ดีขึ้นอีกชั้น (ซ้อนกับโบนัส Pace แต่เบากว่า ได้เฉพาะโบนัส ไม่มีโทษ)
-    static final double COUNTER_STRIKER_SHOOT_PER_POINT = 0.015;
-    static final double COUNTER_STRIKER_SHOOT_MAX = 0.02;
-    static final double NEUTRAL_ST_SHOOT = 6.0;       // ต่ำกว่า Shoot เฉลี่ยของ STRIKER ในพูล (6.6) เล็กน้อย ให้ ST ทั่วไปได้โบนัสนิดหน่อย
     // โบนัสแผน Wide Play: ST ที่โหม่งเก่งกว่าค่าเฉลี่ยของพูล ได้ลูกโหม่งจากเปิดริมเส้น
-    static final double WIDE_HEADING_PER_POINT = 0.02;
-    static final double WIDE_HEADING_MAX = 0.05;
+    static final double WIDE_HEADING_PER_POINT = 0.04;
+    static final double WIDE_HEADING_MAX = 0.09;
     static final double NEUTRAL_ST_HEADING = 3.5;
-    // แผน Counter Attack ตอนเป็นฝ่ายรับ: แบ็ก (FULLBACK) ในสนามที่ Defense เฉลี่ยสูงกว่าค่ากลางตั้งรับแน่น ลดโอกาสทำประตูของคู่แข่ง / ต่ำกว่าทำให้หลังรั่ว
-    static final double COUNTER_FB_DEFENSE_PER_POINT = 0.04;
-    static final double COUNTER_FB_DEFENSE_MAX = 0.05;
-    // ฝั่งโทษเบากว่าฝั่งโบนัส: ต่ำกว่าค่ากลางหักแต้มละ 0.02 สูงสุด 0.03
-    static final double COUNTER_FB_DEFENSE_PENALTY_PER_POINT = 0.02;
-    static final double COUNTER_FB_DEFENSE_PENALTY_MAX = 0.03;
+    // แผน Counter Attack ตอนเป็นฝ่ายรับ: แบ็ก (FULLBACK) ในสนามที่ Defense เฉลี่ยสูงกว่าค่ากลางตั้งรับแน่น ลดโอกาสทำประตูของคู่แข่ง (ได้เฉพาะโบนัส)
+    static final double COUNTER_FB_DEFENSE_PER_POINT = 0.06;
+    static final double COUNTER_FB_DEFENSE_MAX = 0.07;
     // เท่าค่าเฉลี่ย FB Defense ของพูลนักเตะ (แบ็กระดับเฉลี่ยได้ 0)
     static final double NEUTRAL_FB_DEFENSE = 4.8;
-    // แผน Possession: กองหน้า (STRIKER, FRONTWING) ในสนามที่ Defense เฉลี่ยสูงกว่าค่ากลางเพรสซิ่งแย่งบอลคืนได้ดี ได้โบนัส / ต่ำกว่าถูกหักนิดหน่อย
-    static final double POSSESSION_FWD_DEFENSE_PER_POINT = 0.02;
-    static final double POSSESSION_FWD_DEFENSE_MAX = 0.02;
-    static final double NEUTRAL_FWD_DEFENSE = 1.4;
-    // Possession: ST ที่จ่ายดี (Passing >= 3) คอยเปิดให้ปีกหน้า (FW) ที่ยิงคมจบสกอร์ ได้เฉพาะโบนัส ไม่มีโทษ
+    // Possession: ST ที่จ่ายดี (Passing >= 3) คอยเปิดให้ปีกหน้า (FW) ที่ยิงคม ได้บุกบ่อยขึ้น (โบนัสอยู่ใน TacticalEdge ได้เฉพาะโบนัส ไม่มีโทษ)
     static final double POSSESSION_LINKUP_MIN_ST_PASSING = 3.0;
-    static final double POSSESSION_LINKUP_PER_POINT = 0.015;
-    static final double POSSESSION_LINKUP_MAX = 0.03;
     static final double NEUTRAL_FW_SHOOT = 5.0;       // Shoot เฉลี่ยของ FRONTWING ในพูลนักเตะ
     // แผงหลัง (FB + CB) ในสนามที่ Shoot เฉลี่ยสูงกว่าค่าเริ่มนับ ขึ้นไปยิงไกล/ซ้อนขึ้นได้ ให้ทั้งทีมจบสกอร์ง่ายขึ้น (ทุกแผน ได้เฉพาะโบนัส ไม่มีโทษ)
     // เช่น มีตัว Shoot 3 สองคนในแผงหลัง (เฉลี่ย 2.0) ได้ +0.03, สามคน (เฉลี่ย 2.5) ได้ +0.05
     static final double BACKLINE_SHOOT_PER_POINT = 0.06;
     static final double BACKLINE_SHOOT_MAX = 0.05;
     static final double NEUTRAL_BACKLINE_SHOOT = 1.5;    // ค่าเริ่มนับโบนัส (ต่ำกว่านี้ = 0 ไม่ถูกหัก)
+    // กองกลาง (MF) ที่ Shoot เฉลี่ยสูงกว่าค่ากลาง ช่วยยิงไกลจบสกอร์ (แยกจากแนวหลัง เบากว่า ได้เฉพาะโบนัส ไม่มีโทษ)
+    static final double MIDFIELD_SHOOT_PER_POINT = 0.03;
+    static final double MIDFIELD_SHOOT_MAX = 0.03;
+    static final double NEUTRAL_MIDFIELD_SHOOT = 3.0;    // Shoot เฉลี่ยของ MF ในพูลนักเตะ
     // แผน Wide Play: CB ของทีมรับที่โหม่งเก่งกว่าค่ากลาง ลดโบนัสโหม่งของ ST (ได้เฉพาะลดโบนัส ไม่มีโทษ)
-    static final double WIDE_CB_HEADING_PER_POINT = 0.01;
-    static final double WIDE_CB_HEADING_MAX = 0.02;
+    static final double WIDE_CB_HEADING_PER_POINT = 0.04;
+    static final double WIDE_CB_HEADING_MAX = 0.05;           // ฝั่งโบนัสของทีมรับ (CB โหม่งเก่ง ลดโอกาสยิงเข้า)
+    static final double WIDE_CB_HEADING_PENALTY_MAX = 0.03;   // ฝั่งโทษเบากว่า (CB โหม่งอ่อน ยิงเข้าง่ายขึ้น)
     static final double NEUTRAL_CB_HEADING = 5.0;
     static final double MIN_GOAL_CHANCE = 0.15;
     static final double MAX_GOAL_CHANCE = 0.60;
@@ -221,24 +212,15 @@ public class MatchEngine {
     static double shotConversionChance(TeamSetup attacker, TeamSetup defender, Player shooter) {
         double chance = BASE_GOAL_CHANCE;
 
-        // ฟอร์เมชันบุกของผู้ยิง เทียบกับฟอร์เมชันรับของทีมรับ
-        chance += (attacker.getFormation().getAttack() - defender.getFormation().getDefense())
-                * ATTACK_VS_DEFENSE_GOAL;
-
         // ฝีมือผู้ยิง (Shoot) เทียบกับแนวรับของทีมรับ (Defense ของตัวสนาม + Saving ของ GK)
         double shoot = shooter.getShoot() * Fatigue.factor(shooter) * attacker.performanceFactor(shooter); // คนเหนื่อยยิงแม่นน้อยลง
         double skill = (shoot - NEUTRAL_SHOOT) - (defenseBlock(defender) - NEUTRAL_BLOCK);
         chance += clamp(skill * SHOT_SKILL_PER_POINT, -SHOT_SKILL_MAX, SHOT_SKILL_MAX);
 
-        // Counter Attack: ST ที่วิ่งเร็วกว่าค่าเฉลี่ยสวนกลับไวขึ้น ยิงได้ดีขึ้นเล็กน้อย (คนเหนื่อยวิ่งช้าลงตามความล้า)
-        if (attacker.getTactic() instanceof CounterAttack) chance += COUNTER_CLINICAL_BONUS;
-
+        // Counter Attack: ST ที่วิ่งเร็วกว่าค่าเฉลี่ยสวนกลับไวขึ้น ยิงได้ดีขึ้นเล็กน้อย (คนเหนื่อยวิ่งช้าลงตามความล้า) (คนเหนื่อยวิ่งช้าลงตามความล้า)
         if (attacker.getTactic() instanceof CounterAttack && attacker.currentPosition(shooter) == Position.STRIKER) {
-            double pace = shooter.getPace() * Fatigue.factor(shooter) * attacker.performanceFactor(shooter);
-            double fast = pace - NEUTRAL_ST_PACE;
+            double fast = averageStrikerPace(attacker) - NEUTRAL_ST_PACE;
             if (fast > 0) chance += Math.min(fast * COUNTER_STRIKER_PER_POINT, COUNTER_STRIKER_MAX);
-            double sharp = shooter.getShoot() * Fatigue.factor(shooter) * attacker.performanceFactor(shooter) - NEUTRAL_ST_SHOOT;
-            if (sharp > 0) chance += Math.min(sharp * COUNTER_STRIKER_SHOOT_PER_POINT, COUNTER_STRIKER_SHOOT_MAX);
         }
 
         // ทีมรับเล่น Counter Attack: Defense ของแบ็กในสนามสูงกว่าค่ากลาง => หลังเหนียว ลดโอกาสทำประตูของฝั่งยิง
@@ -250,30 +232,14 @@ public class MatchEngine {
             }
         }
 
-        // Possession: Defense ของกองหน้า (ST, FW) ในสนาม สูงกว่าค่ากลางได้โบนัส ต่ำกว่าถูกหัก (ไม่มีกองหน้าในสนามไม่คิด)
-        if (attacker.getTactic() instanceof Possession) {
-            double fwdDefense = averageDefense(attacker, Position.STRIKER, Position.FRONTWING);
-            if (fwdDefense > 0) {
-                chance += clamp((fwdDefense - NEUTRAL_FWD_DEFENSE) * POSSESSION_FWD_DEFENSE_PER_POINT,
-                        -POSSESSION_FWD_DEFENSE_MAX, POSSESSION_FWD_DEFENSE_MAX);
-            }
-
-            // ST จ่ายดี (ผ่านเงื่อนไขแรก) ค่อยดู Shoot เฉลี่ยของ FW ที่ลงสนาม ถ้าสูงกว่าค่ากลางได้โบนัสกลาง ๆ (ไม่มี ST หรือ FW ไม่คิด)
-            if (averagePassing(attacker, Position.STRIKER) >= POSSESSION_LINKUP_MIN_ST_PASSING) {
-                double fwShoot = averageShoot(attacker, Position.FRONTWING);
-                if (fwShoot > NEUTRAL_FW_SHOOT) {
-                    chance += Math.min((fwShoot - NEUTRAL_FW_SHOOT) * POSSESSION_LINKUP_PER_POINT, POSSESSION_LINKUP_MAX);
-                }
-            }
-        }
-
-        // Wide Play: ST ที่โหม่งเก่งจบจากลูกเปิดริมเส้นได้ดีขึ้นเล็กน้อย แต่ CB ของทีมรับที่โหม่งเก่งลดโบนัสนี้ลง
+        // Wide Play: ST ที่โหม่งเก่งจบจากลูกเปิดริมเส้นได้ดีขึ้นเล็กน้อย ส่วน CB ของทีมรับโหม่งเก่งกว่าค่ากลางลดโอกาสยิงเข้า โหม่งอ่อนกว่าเพิ่มโอกาสยิงเข้า (โทษเบากว่าโบนัส)
         if (attacker.getTactic() instanceof WidePlay && attacker.currentPosition(shooter) == Position.STRIKER) {
             double heading = shooter.getHeading() * attacker.performanceFactor(shooter) - NEUTRAL_ST_HEADING;
             if (heading > 0) chance += Math.min(heading * WIDE_HEADING_PER_POINT, WIDE_HEADING_MAX);
             double cbHeading = averageHeading(defender, Position.CENTER_BACK);
-            if (cbHeading > NEUTRAL_CB_HEADING) {
-                chance -= Math.min((cbHeading - NEUTRAL_CB_HEADING) * WIDE_CB_HEADING_PER_POINT, WIDE_CB_HEADING_MAX);
+            if (cbHeading > 0) { // ไม่มี CB ในสนามไม่คิด
+                chance -= clamp((cbHeading - NEUTRAL_CB_HEADING) * WIDE_CB_HEADING_PER_POINT,
+                        -WIDE_CB_HEADING_PENALTY_MAX, WIDE_CB_HEADING_MAX);
             }
         }
 
@@ -282,6 +248,12 @@ public class MatchEngine {
         if (backShoot > 0) {
             chance += clamp((backShoot - NEUTRAL_BACKLINE_SHOOT) * BACKLINE_SHOOT_PER_POINT,
                     0, BACKLINE_SHOOT_MAX);
+        }
+
+        // กองกลาง (MF) ที่ Shoot เฉลี่ยสูง ช่วยให้ทั้งทีมจบสกอร์ง่ายขึ้น (ได้เฉพาะโบนัส ไม่มี MF ในสนามไม่คิด)
+        double midShoot = averageShoot(attacker, Position.MIDFIELD);
+        if (midShoot > NEUTRAL_MIDFIELD_SHOOT) {
+            chance += Math.min((midShoot - NEUTRAL_MIDFIELD_SHOOT) * MIDFIELD_SHOOT_PER_POINT, MIDFIELD_SHOOT_MAX);
         }
 
         if (attacker.getTactic().beats(defender.getTactic())) chance += TACTIC_WIN_GOAL;
@@ -332,29 +304,35 @@ public class MatchEngine {
         return count == 0 ? 0 : total / count;
     }
 
-    /** แนวรับของทีม = ถ่วงน้ำหนักระหว่าง (Defense เฉลี่ยของตัวสนาม) กับ (Saving ของ GK ที่ปรับสเกลลงครึ่งหนึ่ง) โดย GK ได้ KEEPER_BLOCK_WEIGHT */
+    /** แนวรับตอนยิง = Saving ของ GK (ปรับสเกลลงครึ่งหนึ่ง) x KEEPER_BLOCK_WEIGHT; GK เหนื่อยเซฟแย่ลง; ไม่มี GK = 0 */
     static double defenseBlock(TeamSetup team) {
-        double defenseTotal = 0;
-        int outfield = 0;
         double saving = 0;
         for (Player p : team.getStarters()) {
             if (p.getPosition() == Position.GOALKEEPER) {
-                saving = p.getSaving() * Fatigue.factor(p); // GK เหนื่อยจากการเซฟ เซฟได้แย่ลง
-            } else {
-                defenseTotal += p.getDefense() * team.performanceFactor(p);
-                outfield++;
+                saving = p.getSaving() * Fatigue.factor(p);
             }
         }
-        double averageDefense = outfield == 0 ? 0 : defenseTotal / outfield;
-        return (1 - KEEPER_BLOCK_WEIGHT) * averageDefense + KEEPER_BLOCK_WEIGHT * (saving / 2.0);
+        return KEEPER_BLOCK_WEIGHT * (saving / 2.0);
     }
 
-    /** โบนัส/โทษของ Counter Attack จาก Defense เฉลี่ยของแบ็ก: เหนือค่ากลางได้ +0.04/แต้ม (สูงสุด 0.05) ต่ำกว่าหัก 0.02/แต้ม (สูงสุด 0.03) */
+    /** โบนัสของ Counter Attack จาก Defense เฉลี่ยของแบ็ก: เหนือค่ากลางได้ +0.06/แต้ม (สูงสุด 0.07) ต่ำกว่าไม่ถูกหัก */
     static double counterFullbackDefenseBonus(double fbDefense) {
         double diff = fbDefense - NEUTRAL_FB_DEFENSE;
-        return diff >= 0
-                ? Math.min(diff * COUNTER_FB_DEFENSE_PER_POINT, COUNTER_FB_DEFENSE_MAX)
-                : Math.max(diff * COUNTER_FB_DEFENSE_PENALTY_PER_POINT, -COUNTER_FB_DEFENSE_PENALTY_MAX);
+        return diff <= 0 ? 0 : Math.min(diff * COUNTER_FB_DEFENSE_PER_POINT, COUNTER_FB_DEFENSE_MAX);
+    }
+
+    /** Pace เฉลี่ยของ ST ทุกตัวในสนาม (คูณความล้าและความเหมาะสมตำแหน่ง); ไม่มี ST คืน 0 */
+    static double averageStrikerPace(TeamSetup team) {
+        double total = 0;
+        int count = 0;
+        for (Map.Entry<Slot, Player> e : team.getLineup().entrySet()) {
+            if (e.getKey().getPosition() == Position.STRIKER) {
+                Player p = e.getValue();
+                total += p.getPace() * Fatigue.factor(p) * team.performanceFactor(p);
+                count++;
+            }
+        }
+        return count == 0 ? 0 : total / count;
     }
 
     private static double clamp(double value, double min, double max) {

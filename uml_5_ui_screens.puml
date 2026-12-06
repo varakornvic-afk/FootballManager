@@ -92,6 +92,7 @@ class football.ui.MatchPanel {
 - {static} double LOG_FONT_WIDTH_DIVISOR
 - {static} double LOG_FONT_MIN
 - {static} double LOG_FONT_MAX
+- BorderPane scorePanel
 - TextFlow matchLogArea
 - Label scoreBoardLabel
 - Label matchTimeLabel
@@ -105,6 +106,7 @@ class football.ui.MatchPanel {
 + void showMatchBackground()
 + void resetToPreMatch()
 + void updateScoreBoard(int,int,int)
+- void setScoreBarVisible(boolean)
 + void appendColoredLog(String)
 }
 
@@ -168,6 +170,8 @@ class football.ui.HalfTimeDialog {
 - {static} double NATURAL_W
 - {static} double NATURAL_H
 - {static} int MAX_SUBS
+- {static} String HINT_STYLE_NORMAL
+- {static} String HINT_STYLE_FULL
 - {static} String BACKGROUND_PATH
 - {static} double VEIL_ALPHA
 - {static} String TINT_HOME
@@ -203,6 +207,7 @@ class football.ui.HalfTimeDialog {
 - int usedTotal()
 - {static} boolean isGk(Player)
 - {static} boolean compatible(Player,Player)
+- void showQuotaFullAlert()
 - boolean quotaFull()
 - void onPitchClicked(Player)
 - void swapPositions(Player,Player)

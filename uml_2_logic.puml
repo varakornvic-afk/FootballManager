@@ -22,7 +22,6 @@ class football.logic.MatchEngine {
 ~ {static} double MIN_SHARE
 ~ {static} double MAX_SHARE
 ~ {static} double BASE_GOAL_CHANCE
-~ {static} double ATTACK_VS_DEFENSE_GOAL
 ~ {static} double TACTIC_WIN_GOAL
 ~ {static} double STANCE_GOAL
 ~ {static} double SHOT_SKILL_PER_POINT
@@ -30,33 +29,26 @@ class football.logic.MatchEngine {
 ~ {static} double NEUTRAL_SHOOT
 ~ {static} double KEEPER_BLOCK_WEIGHT
 ~ {static} double NEUTRAL_BLOCK
-~ {static} double COUNTER_CLINICAL_BONUS
 ~ {static} double COUNTER_STRIKER_PER_POINT
 ~ {static} double COUNTER_STRIKER_MAX
 ~ {static} double NEUTRAL_ST_PACE
-~ {static} double COUNTER_STRIKER_SHOOT_PER_POINT
-~ {static} double COUNTER_STRIKER_SHOOT_MAX
-~ {static} double NEUTRAL_ST_SHOOT
 ~ {static} double WIDE_HEADING_PER_POINT
 ~ {static} double WIDE_HEADING_MAX
 ~ {static} double NEUTRAL_ST_HEADING
 ~ {static} double COUNTER_FB_DEFENSE_PER_POINT
 ~ {static} double COUNTER_FB_DEFENSE_MAX
-~ {static} double COUNTER_FB_DEFENSE_PENALTY_PER_POINT
-~ {static} double COUNTER_FB_DEFENSE_PENALTY_MAX
 ~ {static} double NEUTRAL_FB_DEFENSE
-~ {static} double POSSESSION_FWD_DEFENSE_PER_POINT
-~ {static} double POSSESSION_FWD_DEFENSE_MAX
-~ {static} double NEUTRAL_FWD_DEFENSE
 ~ {static} double POSSESSION_LINKUP_MIN_ST_PASSING
-~ {static} double POSSESSION_LINKUP_PER_POINT
-~ {static} double POSSESSION_LINKUP_MAX
 ~ {static} double NEUTRAL_FW_SHOOT
 ~ {static} double BACKLINE_SHOOT_PER_POINT
 ~ {static} double BACKLINE_SHOOT_MAX
 ~ {static} double NEUTRAL_BACKLINE_SHOOT
+~ {static} double MIDFIELD_SHOOT_PER_POINT
+~ {static} double MIDFIELD_SHOOT_MAX
+~ {static} double NEUTRAL_MIDFIELD_SHOOT
 ~ {static} double WIDE_CB_HEADING_PER_POINT
 ~ {static} double WIDE_CB_HEADING_MAX
+~ {static} double WIDE_CB_HEADING_PENALTY_MAX
 ~ {static} double NEUTRAL_CB_HEADING
 ~ {static} double MIN_GOAL_CHANCE
 ~ {static} double MAX_GOAL_CHANCE
@@ -81,6 +73,7 @@ class football.logic.MatchEngine {
 - {static} double slotAverage(TeamSetup,ToIntFunction<Player>,Position...)
 ~ {static} double defenseBlock(TeamSetup)
 ~ {static} double counterFullbackDefenseBonus(double)
+~ {static} double averageStrikerPace(TeamSetup)
 - {static} double clamp(double,double,double)
 - Player selectByShoot(List<Player>)
 - {static} double shootWeight(Player)
@@ -98,17 +91,22 @@ class football.logic.MatchHalfResult {
 
 class football.logic.TacticalEdge {
 ~ {static} double TACTIC_WIN_SHARE
-~ {static} double CONTROL_SHARE_PER_POINT
-~ {static} int NEUTRAL_CONTROL
 ~ {static} double FORMATION_FIT_SHARE
 ~ {static} double STANCE_SHARE
 ~ {static} double FATIGUE_SHARE
 ~ {static} double MAN_SHARE
 ~ {static} double POSSESSION_PASSING_PER_POINT
 ~ {static} double POSSESSION_PASSING_MAX
+~ {static} double POSSESSION_PASSING_PENALTY_PER_POINT
+~ {static} double POSSESSION_PASSING_PENALTY_MAX
+~ {static} double POSSESSION_KEEPER_PASSING_PER_POINT
+~ {static} double POSSESSION_KEEPER_PASSING_MAX
+~ {static} double POSSESSION_KEEPER_PASSING_PENALTY_PER_POINT
+~ {static} double POSSESSION_KEEPER_PASSING_PENALTY_MAX
+~ {static} double NEUTRAL_KEEPER_PASSING
 ~ {static} double POSSESSION_LINKUP_SHARE_PER_POINT
 ~ {static} double POSSESSION_LINKUP_SHARE_MAX
-~ {static} double NEUTRAL_TEAM_PASSING
+~ {static} double NEUTRAL_BACKLINE_PASSING
 ~ {static} double WIDE_FB_PASSING_PER_POINT
 ~ {static} double WIDE_FB_PASSING_MAX
 ~ {static} double NEUTRAL_FB_PASSING
@@ -118,8 +116,14 @@ class football.logic.TacticalEdge {
 ~ {static} double WIDE_FW_PACE_PER_POINT
 ~ {static} double WIDE_FW_PACE_MAX
 ~ {static} double NEUTRAL_FW_PACE
+~ {static} double COUNTER_MF_PACE_PER_POINT
+~ {static} double COUNTER_MF_PACE_MAX
+~ {static} double NEUTRAL_MF_PACE
+~ {static} double COUNTER_ST_PACE_PER_POINT
+~ {static} double COUNTER_ST_PACE_MAX
 ~ {static} double KEEPER_SWEEP_PER_POINT
 ~ {static} double KEEPER_SWEEP_MAX
+~ {static} double KEEPER_SWEEP_PENALTY_MAX
 ~ {static} double NEUTRAL_KEEPER_SWEEP
 ~ {static} double DUEL_SHARE_PER_POINT
 ~ {static} double DUEL_MAX
@@ -130,6 +134,7 @@ class football.logic.TacticalEdge {
 ~ {static} double NEUTRAL_MW_MF
 ~ {static} double MF_DEFEND_PACE_WEIGHT
 ~ {static} double MF_DEFEND_DEFENSE_WEIGHT
+~ {static} double FW_FB_WEIGHT
 ~ {static} double MW_FB_WEIGHT
 ~ {static} double MW_MF_WEIGHT
 ~ {static} double MIDFIELD_PASSING_WEIGHT
@@ -137,7 +142,6 @@ class football.logic.TacticalEdge {
 ~ {static} double CB_DEFENSE_MAX
 ~ {static} double NEUTRAL_CB_DEFENSE
 - double tacticMatchup
-- double formationControl
 - double formationFit
 - double duels
 - double stance
@@ -145,14 +149,15 @@ class football.logic.TacticalEdge {
 - double fatigue
 - double tacticSkill
 - double keeperSweeping
+~ {static} double WING_PACE_WEIGHT
+~ {static} double WING_PASSING_WEIGHT
 ~ {static} ToDoubleFunction<Player> FW_ATTACK
 ~ {static} ToDoubleFunction<Player> MW_ATTACK
 ~ {static} ToDoubleFunction<Player> FB_DEFEND
 ~ {static} ToDoubleFunction<Player> MF_DEFEND
-- <<Create>> TacticalEdge(double,double,double,double,double,double,double,double,double)
+- <<Create>> TacticalEdge(double,double,double,double,double,double,double,double)
 + {static} TacticalEdge of(TeamSetup,TeamSetup)
 + double tacticMatchup()
-+ double formationControl()
 + double formationFit()
 + double duels()
 + double stance()
@@ -169,8 +174,8 @@ class football.logic.TacticalEdge {
 - {static} double averageOf(TeamSetup,List<Player>,ToDoubleFunction<Player>)
 - {static} double average(TeamSetup,List<Player>,ToIntFunction<Player>)
 - {static} double tacticSkillShare(TeamSetup)
-~ {static} double averageTeamPassing(TeamSetup)
-- {static} double keeperSweepShare(TeamSetup)
+~ {static} double averageBacklinePassing(TeamSetup)
+- {static} double keeperSweepShare(TeamSetup,TeamSetup)
 - {static} double stanceShare(Stance)
 - {static} double clamp(double,double,double)
 }

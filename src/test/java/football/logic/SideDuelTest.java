@@ -58,6 +58,16 @@ class SideDuelTest {
         return Math.max(-TacticalEdge.DUEL_MAX, Math.min(TacticalEdge.DUEL_MAX, share));
     }
 
+    /** ค่าบุกของปีก (FW และ MW สูตรเดียวกัน) ที่ passing = 4: 0.6 x Pace + 0.4 x 4 */
+    private static double wingAttack(int pace) {
+        return TacticalEdge.WING_PACE_WEIGHT * pace + TacticalEdge.WING_PASSING_WEIGHT * 4;
+    }
+
+    /** ค่ารับของ FB ที่ defense = 4: (Pace + Defense) / 2 */
+    private static double fullbackDefend(int pace) {
+        return (pace + 4) / 2.0;
+    }
+
     @Test
     void aMissingFullbackSkipsOnlyThatSide() {
         TeamSetup quickLeft = attacker(7, 1); // ซ้ายเร็ว ขวาช้า
@@ -78,15 +88,15 @@ class SideDuelTest {
         // ผลต้องเท่ากับเฉลี่ยของ "ส่วนที่ตัดเพดานแล้วแต่ละคู่" ไม่ใช่เฉลี่ยส่วนต่างก่อนตัดเพดาน
         TeamSetup att = attacker(7, 3);
         TeamSetup def = defender(4, 1);
-        double left = pair((7 - 1) / 2.0 - TacticalEdge.NEUTRAL_FW_FB);
-        double right = pair((3 - 4) / 2.0 - TacticalEdge.NEUTRAL_FW_FB);
+        double left = pair(wingAttack(7) - fullbackDefend(1) - TacticalEdge.NEUTRAL_FW_FB);
+        double right = pair(wingAttack(3) - fullbackDefend(4) - TacticalEdge.NEUTRAL_FW_FB);
 
         TeamSetup flat = attacker(4, 4); // ซ้าย 4 vs 1, ขวา 4 vs 4
-        double flatLeft = pair((4 - 1) / 2.0 - TacticalEdge.NEUTRAL_FW_FB);
-        double flatRight = pair((4 - 4) / 2.0 - TacticalEdge.NEUTRAL_FW_FB);
+        double flatLeft = pair(wingAttack(4) - fullbackDefend(1) - TacticalEdge.NEUTRAL_FW_FB);
+        double flatRight = pair(wingAttack(4) - fullbackDefend(4) - TacticalEdge.NEUTRAL_FW_FB);
 
         double diff = TacticalEdge.of(att, def).duels() - TacticalEdge.of(flat, def).duels();
-        assertEquals((left + right) / 2.0 - (flatLeft + flatRight) / 2.0, diff, EPS);
+        assertEquals(TacticalEdge.FW_FB_WEIGHT * ((left + right) / 2.0 - (flatLeft + flatRight) / 2.0), diff, EPS);
     }
 
     private static final Slot MW_L = new Slot(MIDWING, Side.LEFT, 0);
@@ -109,8 +119,8 @@ class SideDuelTest {
         double quick = TacticalEdge.of(wingTeam(5), def).duels();
         double normal = TacticalEdge.of(wingTeam(4), def).duels();
         // คู่ซ้าย: MW pace 4 -> 5 เทียบ FB ขวา 4
-        double pair4 = pair((4 - 4) / 2.0 - TacticalEdge.NEUTRAL_MW_FB);
-        double pair5 = pair((5 - 4) / 2.0 - TacticalEdge.NEUTRAL_MW_FB);
+        double pair4 = pair(wingAttack(4) - fullbackDefend(4) - TacticalEdge.NEUTRAL_MW_FB);
+        double pair5 = pair(wingAttack(5) - fullbackDefend(4) - TacticalEdge.NEUTRAL_MW_FB);
         // MW ขวาเป็น 4 vs FB ซ้าย 4 ไม่เปลี่ยน; ผลต่างมาจากคู่ซ้ายคู่เดียว เฉลี่ย 2 คู่ x น้ำหนัก (ผลรวมถูกตัดที่เพดานรวมได้)
         double expected = TacticalEdge.MW_FB_WEIGHT * (pair5 - pair4) / 2.0;
         assertEquals(expected, quick - normal, EPS);
@@ -119,7 +129,8 @@ class SideDuelTest {
     @Test
     void midwingFullbackDuelIsWeakerThanForwardFullbackDuel() {
         assertTrue(TacticalEdge.MW_FB_WEIGHT > 0 && TacticalEdge.MW_FB_WEIGHT < 1);
-        // MW รวมสองคู่ (FB + MF) หนักเท่ากับ FW และ ST
+        assertTrue(TacticalEdge.FW_FB_WEIGHT > 0 && TacticalEdge.FW_FB_WEIGHT < 1);
+        // MW รวมสองคู่ (FB + MF) หนักเท่ากับ ST (1.0) และ FW เบากว่า ST เล็กน้อย
         assertEquals(1.0, TacticalEdge.MW_FB_WEIGHT + TacticalEdge.MW_MF_WEIGHT, EPS);
     }
 }

@@ -8,7 +8,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * เช็กโบนัส/โทษจากค่า Defense: แผน Counter Attack ดูแบ็ก (FULLBACK) และแผน Possession ดูกองหน้า (STRIKER, FRONTWING)
+ * เช็กโบนัส/โทษจากค่า Defense: แผน Counter Attack ดูแบ็ก (FULLBACK) และแผน Possession ดูกองหน้า (STRIKER, FRONTWING) เป็นส่วนแบ่งการบุกใน TacticalEdge
  * สูงกว่าค่ากลางได้โบนัส ต่ำกว่าถูกหัก และถ้าไม่มีตัวในตำแหน่งนั้นก็ไม่คิด
  */
 class DefenseBonusTest {
@@ -68,7 +68,7 @@ class DefenseBonusTest {
     private static final Set<Position> FWD = Set.of(Position.STRIKER, Position.FRONTWING);
 
     @Test
-    void counterAttackRewardsGoodFullbackDefenseAndPunishesBad() {
+    void counterAttackRewardsGoodFullbackDefenseButNeverPunishes() {
         Formation f = new Formation442();
         TeamSetup refTeam = team("A", new CounterAttack(), f, FB, 4);
         TeamSetup goodTeam = team("A", new CounterAttack(), f, FB, 9);
@@ -77,10 +77,10 @@ class DefenseBonusTest {
         double at4 = MatchEngine.counterFullbackDefenseBonus(4);
 
         assertTrue(chanceAgainst(goodTeam) < ref, "solid fullbacks must lower the opponent's chance against Counter Attack");
-        assertTrue(chanceAgainst(badTeam) > ref, "leaky fullbacks must raise the opponent's chance against Counter Attack");
-        // แยกผลของ defenseBlock (Defense ตัวสนามเฉลี่ย) ออก เหลือเฉพาะโบนัสแบ็กของ Counter
+        assertEquals(ref, chanceAgainst(badTeam), EPS, "leaky fullbacks are not punished (Defense outfield no longer feeds the shot block)");
+        // แยกผลของ defenseBlock (Saving GK) ออก เหลือเฉพาะโบนัสแบ็กของ Counter
         assertEquals(-(MatchEngine.COUNTER_FB_DEFENSE_MAX - at4), tacticPart(goodTeam, refTeam), EPS, "bonus is capped");
-        assertEquals(MatchEngine.COUNTER_FB_DEFENSE_PENALTY_MAX + at4, tacticPart(badTeam, refTeam), EPS, "penalty is capped (lower cap)");
+        assertEquals(0.0, tacticPart(badTeam, refTeam), EPS, "no extra penalty below the neutral value");
 
         TeamSetup fiveTeam = team("A", new CounterAttack(), f, FB, 5);
         assertEquals(-(MatchEngine.counterFullbackDefenseBonus(5) - at4), tacticPart(fiveTeam, refTeam), EPS);
@@ -93,12 +93,12 @@ class DefenseBonusTest {
     }
 
     @Test
-    void counterFullbackPenaltyIsGentlerThanBonus() {
+    void counterFullbackBonusOnlyAboveNeutral() {
         assertEquals(0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE), EPS);
-        assertEquals(0.04 * 1.0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE + 1), EPS);
-        assertEquals(-0.02 * 1.0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE - 1), EPS);
-        assertEquals(-0.03, MatchEngine.counterFullbackDefenseBonus(1), EPS);
-        assertEquals(0.05, MatchEngine.counterFullbackDefenseBonus(9), EPS);
+        assertEquals(0.06 * 1.0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE + 1), EPS);
+        assertEquals(0.0, MatchEngine.counterFullbackDefenseBonus(MatchEngine.NEUTRAL_FB_DEFENSE - 1), EPS);
+        assertEquals(0.0, MatchEngine.counterFullbackDefenseBonus(1), EPS);
+        assertEquals(0.07, MatchEngine.counterFullbackDefenseBonus(9), EPS);
     }
 
     @Test
@@ -122,17 +122,22 @@ class DefenseBonusTest {
                 chance(team("A", new Possession(), f, FB, 1)), EPS);
     }
 
-    @Test
-    void possessionRewardsGoodForwardDefenseAndPunishesBad() {
-        Formation f = new Formation433(); // มีทั้ง ST และ FW
-        double good = chance(team("A", new Possession(), f, FWD, 5));
-        double bad = chance(team("A", new Possession(), f, FWD, 1));
-        double two = chance(team("A", new Possession(), f, FWD, 2));
+    /** ส่วนแบ่งการบุกจากฝีมือตามแผน (tacticSkill) ของ attacker เทียบทีมรับมาตรฐาน */
+    private static double skill(TeamSetup attacker) {
+        TeamSetup defender = team("D", new WidePlay(), new Formation442(), Set.of(), 4);
+        return TacticalEdge.of(attacker, defender).tacticSkill();
+    }
 
-        assertTrue(good > two, "higher forward defense helps");
-        assertTrue(two > bad, "each point counts");
-        assertTrue(good - bad <= 2 * MatchEngine.POSSESSION_FWD_DEFENSE_MAX + EPS, "bonus plus penalty stay within cap");
-        assertTrue(bad < chance(team("A", new Possession(), f, Set.of(), 4)), "very low forward defense is below neutral");
+    @Test
+    void forwardDefenseNoLongerChangesPossessionAttacks() {
+        Formation f = new Formation433();
+        assertEquals(skill(team("A", new Possession(), f, FWD, 5)), skill(team("A", new Possession(), f, FWD, 1)), EPS);
+    }
+
+    @Test
+    void forwardDefenseNoLongerChangesPossessionShotConversion() {
+        Formation f = new Formation433();
+        assertEquals(chance(team("A", new Possession(), f, FWD, 5)), chance(team("A", new Possession(), f, FWD, 1)), EPS);
     }
 
     @Test
@@ -145,6 +150,7 @@ class DefenseBonusTest {
     @Test
     void counterAttackIgnoresForwardDefense() {
         Formation f = new Formation433();
+        assertEquals(skill(team("A", new CounterAttack(), f, FWD, 5)), skill(team("A", new CounterAttack(), f, FWD, 1)), EPS);
         assertEquals(chance(team("A", new CounterAttack(), f, FWD, 5)), chance(team("A", new CounterAttack(), f, FWD, 1)), EPS);
     }
 

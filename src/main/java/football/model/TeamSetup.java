@@ -312,15 +312,8 @@ public final class TeamSetup {
         return new TeamSetup(tactic, formation, stance, newStarters, bench, substitutionsUsed, newLineup);
     }
 
-    /** สร้างทีมใหม่จากตัวจริง/สำรองที่ปรับแล้ว (รองรับตัวจริงน้อยกว่า 11 หลังโดนใบแดง) */
-    public TeamSetup withLineup(Formation newFormation, Stance newStance,
-                                List<Player> newStarters, List<Player> newBench) {
-        return new TeamSetup(tactic, newFormation, newStance, newStarters, newBench,
-                substitutionsUsed, null);
-    }
-
     /**
-     * เหมือน withLineup แต่คงช่องที่จัดไว้ (ใช้เมื่อฟอร์เมชันเดิม เช่น เปลี่ยนตัวตอนพักครึ่ง)
+     * สร้างทีมใหม่จากช่องที่จัดไว้ (เช่น เปลี่ยนตัวหรือปรับฟอร์เมชันตอนพักครึ่ง; รองรับตัวจริงน้อยกว่า 11 หลังโดนใบแดง)
      * lineup ต้องมีเฉพาะช่องของ newFormation และมีผู้เล่นตรงกับตัวจริงที่ส่งมา
      */
     public TeamSetup withLineupSlots(Formation newFormation, Stance newStance,

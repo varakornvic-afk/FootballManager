@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ฟอร์เมชันของทีม (เช่น 4-4-2) เก็บค่าโจมตี คุมเกม ป้องกัน และ exposure
- * (ยิ่งสูงยิ่งเสียหนักเมื่อแพ้ทางแผน) คลาสลูกกำหนดช่องตำแหน่ง (getSlots)
+ * ฟอร์เมชันของทีม (เช่น 4-4-2) เก็บค่า exposure
+ * (ยิ่งสูงยิ่งได้/เสียมากเมื่อชนะ/แพ้ทางแผน) คลาสลูกกำหนดช่องตำแหน่ง (getSlots)
  * และความเหมาะกับแต่ละแผน (fitFor)
  */
 public abstract class Formation {
@@ -15,16 +15,10 @@ public abstract class Formation {
     protected static final double VERSATILE_FIT = 1.00;   // ฟอร์เมชันสมดุล เท่ากันทุกแผน ไม่เพิ่มไม่ลด
 
     private final String name;
-    private final int attack;
-    private final int control;
-    private final int defense;
-    private final double exposure;  // ยิ่งสูง ยิ่งเสียหนักเมื่อเจอแทคติกที่ชนะเรา
+    private final double exposure;  // ยิ่งสูง ยิ่งได้มากเมื่อชนะทางแผน และเสียมากเมื่อแพ้ทางแผน
 
-    protected Formation(String name, int attack, int control, int defense, double exposure) {
+    protected Formation(String name, double exposure) {
         this.name = name;
-        this.attack = attack;
-        this.control = control;
-        this.defense = defense;
         this.exposure = exposure;
     }
 
@@ -32,9 +26,6 @@ public abstract class Formation {
     public abstract double fitFor(Tactic tactic);
 
     public String getName() { return name; }
-    public int getAttack() { return attack; }
-    public int getControl() { return control; }
-    public int getDefense() { return defense; }
     public double getExposure() { return exposure; }
 
     public abstract SlotLayout getSlots();

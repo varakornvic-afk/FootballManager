@@ -5,7 +5,7 @@ package football.model;
  */
 public class Formation433 extends Formation {
     public Formation433() {
-        super("4-3-3", 5, 6, 4, 1.5);
+        super("4-3-3", 1.5);
     }
 
     @Override

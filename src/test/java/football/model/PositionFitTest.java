@@ -90,7 +90,7 @@ class PositionFitTest {
                 Map.entry("Cancolo", Map.entry(Position.MIDWING, PositionFit.FAIR)),
                 Map.entry("Carlost", Map.entry(Position.MIDWING, PositionFit.FAIR)),
                 Map.entry("Gulet", Map.entry(Position.MIDFIELD, PositionFit.GOOD)),
-                Map.entry("Adroma", Map.entry(Position.FULLBACK, PositionFit.FAIR)),
+                Map.entry("Adroma", Map.entry(Position.MIDWING, PositionFit.FAIR)),
                 Map.entry("Begham", Map.entry(Position.MIDFIELD, PositionFit.GOOD)),
                 Map.entry("Daboy", Map.entry(Position.MIDWING, PositionFit.FAIR)),
                 Map.entry("Basket", Map.entry(Position.CENTER_BACK, PositionFit.FAIR)));

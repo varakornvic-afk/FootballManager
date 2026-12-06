@@ -40,11 +40,12 @@ class SelectionGuideTest {
     @Test
     void eachTacticMentionsItsKeyPositionsAndStats() {
         List<String> counter = SelectionGuide.forTactic("Counter Attack");
-        assertTrue(counter.stream().anyMatch(l -> l.startsWith("ST") && l.contains("PAC") && l.contains("SHO")));
+        assertTrue(counter.stream().anyMatch(l -> l.startsWith("ST") && l.contains("MF") && l.contains("PAC")));
         assertTrue(counter.stream().anyMatch(l -> l.startsWith("FB") && l.contains("DEF")));
 
         List<String> possession = SelectionGuide.forTactic("Possession");
-        assertTrue(possession.stream().anyMatch(l -> l.contains("GK") && l.contains("PAS")));
+        assertTrue(possession.stream().anyMatch(l -> l.contains("GK") && l.contains("PAS"))
+                && possession.stream().anyMatch(l -> l.contains("CB") && l.contains("FB") && l.contains("PAS")));
         assertTrue(possession.stream().anyMatch(l -> l.contains("ST") && l.contains("FW") && l.contains("SHO")));
 
         List<String> wide = SelectionGuide.forTactic("Wide Play");
@@ -56,9 +57,11 @@ class SelectionGuideTest {
     @Test
     void commonAdviceAppliesToEveryTactic() {
         List<String> common = SelectionGuide.common();
-        assertEquals(2, common.size());
+        assertEquals(4, common.size());
         assertTrue(common.get(0).contains("ตำแหน่งหลัก"));
         assertTrue(common.get(1).contains("FB") && common.get(1).contains("CB") && common.get(1).contains("SHO"));
+        assertTrue(common.get(2).contains("GK") && common.get(2).contains("Counter"));
+        assertTrue(common.get(3).contains("เฉพาะตัว"));
     }
 
     @Test
