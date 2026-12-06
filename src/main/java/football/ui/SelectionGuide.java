@@ -1,0 +1,65 @@
+package football.ui;
+
+import java.util.List;
+
+/**
+ * ข้อความคู่มือเลือกตัวผู้เล่นตามแผนการเล่น (ใช้ในหน้าต่างที่เปิดจากปุ่ม ⓘ บนสนาม Lineup)
+ * เขียนแบบย่อ ไม่ใส่ตัวเลข บอกแค่ว่าตำแหน่งไหนควรเลือกคนที่เก่งอะไร ตรงกับโบนัสที่ MatchEngine / TacticalEdge ใช้จริง
+ * เป็นคลาสธรรมดาไม่พึ่ง JavaFX จึงทดสอบได้ตรง ๆ
+ */
+final class SelectionGuide {
+
+    private static final String COUNTER = "Counter Attack";
+    private static final String POSSESSION = "Possession";
+    private static final String WIDE = "Wide Play";
+
+    private static final List<String> COMMON = List.of(
+            "ลงผู้เล่นตรงตำแหน่งหลัก (ป้ายเขียว) จะดีที่สุด",
+            "แนวหลัง (FB และ CB) ที่ยิงได้บ้าง (SHO พอใช้) ช่วยจบสกอร์ได้ทุกแผน");
+
+    private SelectionGuide() {
+    }
+
+    /** คำอธิบายบุคลิกแผนสั้น ๆ (ภาษาไทย) เช่น "ยิงน้อยแต่โหด"; แผนที่ไม่รู้จักคืนสตริงว่าง */
+    static String subtitle(String tactic) {
+        if (COUNTER.equals(tactic)) return "ยิงน้อยแต่โหด";
+        if (POSSESSION.equals(tactic)) return "คุมเกม บุกบ่อย";
+        if (WIDE.equals(tactic)) return "เปิดริมเส้น";
+        return "";
+    }
+
+    /** หัวข้อของคู่มือ เช่น "Counter Attack — ยิงน้อยแต่โหด"; แผนที่ไม่รู้จักคืนชื่อเดิม */
+    static String title(String tactic) {
+        String sub = subtitle(tactic);
+        if (sub.isEmpty()) return tactic == null ? "-" : tactic;
+        return tactic + " — " + sub;
+    }
+
+    /** คำแนะนำเฉพาะแผน; แผนที่ไม่รู้จักคืนรายการว่าง */
+    static List<String> forTactic(String tactic) {
+        if (COUNTER.equals(tactic)) {
+            return List.of(
+                    "ST: เลือกตัวที่วิ่งเร็ว (PAC สูง) และยิงคม (SHO สูง) จะจบจังหวะสวนกลับได้ดี",
+                    "FB: เลือกตัวที่เก่งรับ (DEF สูง) หลังเหนียวจะลดโอกาสที่คู่แข่งยิงเข้า แต่ถ้าแบ็กรับอ่อน หลังจะรั่ว",
+                    "ทุกลูกยิงของแผนนี้เข้าง่ายขึ้นเล็กน้อย แลกกับการได้บุกน้อยกว่า");
+        }
+        if (POSSESSION.equals(tactic)) {
+            return List.of(
+                    "ทั้งทีมรวม GK: ยิ่งมีคนจ่ายบอลเก่ง (PAS สูง) มาก ยิ่งคุมเกมและได้บุกบ่อยขึ้นมาก",
+                    "ST ที่จ่ายบอลได้ดี คู่กับ FW ที่ยิงคม (SHO สูง) ได้บุกเพิ่มและยิงเข้าง่ายขึ้นอีก (ใช้ได้ใน 4-3-3 และ 3-4-3 ที่มี FW)",
+                    "ST และ FW ที่เก่งรับ (DEF สูง) เพรสซิ่งแย่งบอลคืนได้ดี");
+        }
+        if (WIDE.equals(tactic)) {
+            return List.of(
+                    "MW และ FB: เลือกตัวที่จ่ายเก่ง (PAS สูง) จะเปิดบอลริมเส้นได้ดีและได้บุกบ่อยขึ้น (แบ็กที่จ่ายอ่อนจะเสียเปรียบ)",
+                    "FW: เลือกตัวที่วิ่งเร็ว (PAC สูง) เบียดริมเส้นได้ดี",
+                    "ST: เลือกตัวที่โหม่งเก่ง (HD สูง) ลูกโหม่งจากริมเส้นเข้าง่ายขึ้นมาก (แต่ถ้า CB ของคู่แข่งโหม่งเก่งจะลดผลนี้)");
+        }
+        return List.of();
+    }
+
+    /** คำแนะนำที่ใช้ได้กับทุกแผน */
+    static List<String> common() {
+        return COMMON;
+    }
+}
