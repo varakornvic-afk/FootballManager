@@ -8,10 +8,6 @@ import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
-import javafx.scene.layout.BackgroundImage;
-import javafx.scene.layout.BackgroundPosition;
-import javafx.scene.layout.BackgroundRepeat;
-import javafx.scene.layout.BackgroundSize;
 import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -52,14 +48,11 @@ public class MainMenuPanel extends StackPane {
             getChildren().add(box);
             addSoundButton();
         } else {
-            // ขยายภาพให้เต็มพื้นที่ โดยรักษาสัดส่วน (ส่วนที่เกินจะถูกตัดออก)
-            BackgroundImage bgImage = new BackgroundImage(background,
-                    BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT,
-                    BackgroundPosition.CENTER,
-                    new BackgroundSize(1.0, 1.0, true, true, false, true));
-            setBackground(new Background(
-                    new BackgroundFill[]{new BackgroundFill(baseColor, CornerRadii.EMPTY, Insets.EMPTY)},
-                    new BackgroundImage[]{bgImage}));
+            // แสดงภาพเต็มใบ ไม่ตัดขอบ ส่วนที่เหลือเติมด้วยภาพเดิมแบบเบลอ (เหมือนหน้าก่อนเริ่มแมตช์)
+            setBackground(new Background(new BackgroundFill(baseColor, CornerRadii.EMPTY, Insets.EMPTY)));
+            ImageBackgroundPanel imageLayer = new ImageBackgroundPanel(BACKGROUND_PATH, 0);
+            imageLayer.setImage(BACKGROUND_PATH, 0, true);
+            getChildren().add(imageLayer);
 
             // มีภาพพื้นหลัง: ดันปุ่มไปไว้ช่วงล่างของหน้าต่าง ไม่บังโลโก้และนักเตะตรงกลาง
             startButton.setPrefSize(200, 40);
