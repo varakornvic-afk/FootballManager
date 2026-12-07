@@ -16,14 +16,14 @@ java -jar release/FootballTactix.jar
 
 ## อะไรอยู่ตรงไหน
 
-| สิ่งที่ต้องการ | ตำแหน่ง |
-|---|---|
+| สิ่งที่ต้องการ | ตำแหน่ง                                                              |
+|---|--------------------------------------------------------------------|
 | ซอร์สโค้ด | `src/main/java/football` (แยกแพ็กเกจ model, logic, event, ui, util) |
-| JUnit | `src/test/java/football` |
-| ไฟล์ jar | `release/FootballTactix.jar` |
-| รายงาน | `docs/` |
-| UML class diagram | `docs/uml` (ภาพ PNG) และ `uml_*.puml` (ซอร์ส) |
-| Javadoc | `docs/javadoc/index.html` |
+| JUnit | `src/test/java/football`                                           |
+| ไฟล์ jar | `release/FootballTactix.jar`                                       |
+| รายงาน | `docs/report`                                                      |
+| UML class diagram | `docs/uml` (ภาพ PNG) และ `uml_*.puml` (ซอร์ส)                       |
+| Javadoc | `docs/javadoc/index.html`                                          |
 
 ## รันเทสต์และ build เอง
 
