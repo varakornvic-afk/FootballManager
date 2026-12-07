@@ -25,8 +25,8 @@ public class MatchEngine {
     static final double SHOT_SKILL_PER_POINT = 0.04;
     static final double SHOT_SKILL_MAX = 0.15;
     static final double NEUTRAL_SHOOT = 3.8;          // Shoot เฉลี่ยของผู้เล่นสนามในพูล
-    static final double KEEPER_BLOCK_WEIGHT = 0.6;     // น้ำหนักของ Saving GK (หารสอง) ในแนวรับตอนยิง: GK คนเดียวที่ต้านลูกยิง Defense ตัวสนามไม่นับ
-    static final double NEUTRAL_BLOCK = 2.775;        // แนวรับเฉลี่ยของพูล: 0.6 x (Saving GK เฉลี่ย 9.25 / 2) = 2.775
+    static final double KEEPER_BLOCK_WEIGHT = 1.8;     // น้ำหนักของ Saving GK (หารสอง) ในแนวรับตอนยิง: GK คนเดียวที่ต้านลูกยิง Defense ตัวสนามไม่นับ
+    static final double NEUTRAL_BLOCK = 8.325;        // แนวรับเฉลี่ยของพูล: 1.8 x (Saving GK เฉลี่ย 9.25 / 2) = 8.325
     // โบนัสแผน Counter Attack: Pace เฉลี่ยของกองหน้าตัวเป้า (STRIKER) ทุกตัวในสนามสูงกว่าค่ากลางสูง ๆ วิ่งสวนกลับไวขึ้น
     // ลูกยิงของ ST ดีขึ้น (ต้องเลือก ST เร็วทั้งคู่ถึงได้มาก ได้เฉพาะโบนัส ไม่มีโทษ)
     static final double COUNTER_STRIKER_PER_POINT = 0.06;

@@ -18,6 +18,7 @@ public final class TacticalEdge {
 
     // น้ำหนัก (ปรับจูนได้ที่นี่)
     static final double TACTIC_WIN_SHARE = 0.04;        // ชนะทางแผนได้ TACTIC_WIN_SHARE x exposure ของฟอร์เมชัน; แพ้เสียเท่ากัน
+    static final double WIDE_VS_COUNTER_REDUCTION = 0.02; // Wide ชนะทาง Counter ได้น้อยลงเล็กน้อย (x exposure) ให้วงจรแพ้ชนะของสามแผนใกล้เคียงกัน
     static final double FORMATION_FIT_SHARE = 0.20;     // (fitFor - 1.0) x ค่านี้: 1.15 = +3, 1.00 = 0, 0.95 = -1, 0.90 = -2 จุด
     static final double STANCE_SHARE = 0.08;            // ALL_OUT_ATTACK +, PARK_THE_BUS -
     static final double FATIGUE_SHARE = 0.10;           // x (ตัวคูณความล้าเฉลี่ย - 1.0): หมดแรงทั้งทีม (0.7) = -3 จุด
@@ -44,9 +45,9 @@ public final class TacticalEdge {
     static final double WIDE_MW_PASSING_PER_POINT = 0.04;
     static final double WIDE_MW_PASSING_MAX = 0.04;
     static final double NEUTRAL_MW_PASSING = 5.5;       // MW ในพูล Passing 5-7 เฉลี่ย 6 คู่ MW ระดับเฉลี่ยได้โบนัสกลาง ๆ
-    static final double WIDE_FW_PACE_PER_POINT = 0.015;
-    static final double WIDE_FW_PACE_MAX = 0.02;
-    static final double NEUTRAL_FW_PACE = 7.75;     // Passing เฉลี่ยของทีม 11 คนที่สุ่มจากพูลนักเตะ
+    static final double WIDE_FW_PACE_PER_POINT = 0.02;
+    static final double WIDE_FW_PACE_MAX = 0.03;
+    static final double NEUTRAL_FW_PACE = 7.0;     // Passing เฉลี่ยของทีม 11 คนที่สุ่มจากพูลนักเตะ
     static final double COUNTER_MF_PACE_PER_POINT = 0.04; // Counter: MF ในสนามวิ่งเร็ว ไล่บอลและเปิดสวนได้ไว ได้บุกบ่อยขึ้น (ได้เฉพาะโบนัส)
     static final double COUNTER_MF_PACE_MAX = 0.06;
     static final double NEUTRAL_MF_PACE = 4.5;           // Pace เฉลี่ยของ MF ในพูล (ไม่นับ MW ซึ่งมีบทบาทใน Wide Play)
@@ -54,7 +55,8 @@ public final class TacticalEdge {
     static final double COUNTER_ST_PACE_MAX = 0.04;
     static final double KEEPER_SWEEP_PER_POINT = 0.06;  // ต่อ 1 แต้ม (Pace + Defense) / 2 ของ GK เทียบค่ากลาง: ออกมากวาดบอลหลังแนวรับ ลดโอกาสบุกของ Counter (มีผลเฉพาะเมื่อคู่แข่งเล่น Counter)
     static final double KEEPER_SWEEP_MAX = 0.07;          // ฝั่งโบนัส
-    static final double KEEPER_SWEEP_PENALTY_MAX = 0.03;  // ฝั่งโทษเบากว่า
+    static final double KEEPER_SWEEP_PENALTY_PER_POINT = 0.12; // ฝั่งโทษหนักขึ้น: GK ที่ไม่ออกมากวาดบอล (เช่น Check) เสียเปรียบชัดเมื่อเจอ Counter
+    static final double KEEPER_SWEEP_PENALTY_MAX = 0.06;  // ฝั่งโทษเบากว่า
     static final double NEUTRAL_KEEPER_SWEEP = 2.5;     // GK ทั่วไป Pace 2 / Defense 3
 
     // คู่ปะทะตามตำแหน่ง (ฝ่ายบุกของเรา vs ฝ่ายรับของอีกทีม)
@@ -62,7 +64,11 @@ public final class TacticalEdge {
     static final double DUEL_MAX = 0.04;                // เพดานต่อคู่
     static final double DUELS_TOTAL_MAX = 0.08;         // เพดานรวมทุกคู่
     // ส่วนต่างเฉลี่ยของพูลผู้เล่น (ไว้หักออก เพื่อให้ทีมเฉลี่ยเจอทีมเฉลี่ยได้ 0)
-    static final double NEUTRAL_ST_CB = 0.20;           // (Pace ST - Pace CB + Heading ST - Heading CB) / 2 เฉลี่ยทั้งไฟล์ผู้เล่น
+    // ST สู้ CB: Pace กับ Heading คิดแยกกัน (ส่วนต่างเฉลี่ย ST - CB) แต่ละอย่างมีค่ากลางและเพดานของตัวเอง
+    static final double ST_CB_SHARE_PER_POINT = 0.02;
+    static final double ST_CB_MAX = 0.03;
+    static final double NEUTRAL_ST_CB_PACE = 1.0;       // Pace ST - Pace CB เฉลี่ยทั้งไฟล์ผู้เล่น
+    static final double NEUTRAL_ST_CB_HEADING = -0.6;   // Heading ST - Heading CB เฉลี่ยทั้งไฟล์ผู้เล่น
     static final double NEUTRAL_FW_FB = 0.55;           // FW_ATTACK (0.6 Pace + 0.4 Passing) ของ FW - (Pace+Defense)/2 ของ FB เฉลี่ยทั้งไฟล์ผู้เล่น
     static final double NEUTRAL_MW_FB = 0.65;          // MW_ATTACK (สูตรเดียวกับ FW) ของ MW - (Pace+Defense)/2 ของ FB เฉลี่ยทั้งไฟล์ผู้เล่น
     static final double NEUTRAL_MW_MF = 1.83;           // MW_ATTACK ของ MW - (0.4 Pace + 0.6 Defense) ของ MF เฉลี่ยทั้งไฟล์ผู้เล่น
@@ -73,8 +79,8 @@ public final class TacticalEdge {
     static final double MW_MF_WEIGHT = 0.4;             // น้ำหนักคู่ MW-MF (รวมกับ MW-FB = 1.0 เท่ากับ FW และ ST)
     static final double MIDFIELD_PASSING_WEIGHT = 0.5;  // น้ำหนักคู่ Passing เฉลี่ยของกองกลาง (MF+MW) เทียบกับกองกลางอีกทีม
     // โบนัสแนวรับของ CB ตัวเอง (บวกเสริม ไม่เทียบกับ ST): Defense เฉลี่ยของ CB เหนือค่ากลาง
-    static final double CB_DEFENSE_SHARE_PER_POINT = 0.02;
-    static final double CB_DEFENSE_MAX = 0.03;
+    static final double CB_DEFENSE_SHARE_PER_POINT = 0.05;
+    static final double CB_DEFENSE_MAX = 0.06;
     static final double NEUTRAL_CB_DEFENSE = 6.8;
 
     private final double tacticMatchup;
@@ -108,6 +114,7 @@ public final class TacticalEdge {
         double matchup = 0;
         if (tactic.beats(opposing)) matchup += TACTIC_WIN_SHARE * formation.getExposure();
         if (opposing.beats(tactic)) matchup -= TACTIC_WIN_SHARE * formation.getExposure();
+        if (tactic instanceof WidePlay && opposing instanceof CounterAttack) matchup -= WIDE_VS_COUNTER_REDUCTION * formation.getExposure();
 
         double fitFor = formation.fitFor(tactic);
         double formationFit = (fitFor - 1.0) * FORMATION_FIT_SHARE;
@@ -140,7 +147,8 @@ public final class TacticalEdge {
 
     /**
      * ฝ่ายบุกของ team สู้ฝ่ายรับของ opponent (ใช้ช่องที่ตัวจริงยืนอยู่)
-     *   ST สู้ CB : เฉลี่ยของส่วนต่าง Pace กับ Heading (+ โบนัสบวกเสริมจาก Defense เฉลี่ยของ CB ตัวเอง)
+     *   ST สู้ CB : ส่วนต่าง Pace และส่วนต่าง Heading (เฉลี่ยของ ST เทียบ CB) คิดแยกกัน แต่ละอย่างมีค่ากลางและเพดาน ST_CB_MAX ของตัวเอง
+     *   โบนัสบวกเสริม: Defense เฉลี่ยของ CB ตัวเอง (CB_DEFENSE_SHARE_PER_POINT) นับแยก ไม่รวมในเพดานคู่ปะทะ DUELS_TOTAL_MAX
      *   FW สู้ FB : (0.6 Pace + 0.4 Passing) ของ FW เทียบ (Pace+Defense)/2 ของ FB แยกฝั่ง น้ำหนัก FW_FB_WEIGHT (0.8) (FW ซ้ายสู้ FB ขวาของอีกทีม และกลับกัน)
      *   MW สู้ FB : (0.6 Pace + 0.4 Passing) ของ MW เทียบ FB แบบเดียวกัน แต่น้ำหนัก MW_FB_WEIGHT (0.6)
      *   MW สู้ MF : (0.6 Pace + 0.4 Passing) ของ MW เทียบ (0.4 Pace + 0.6 Defense) ของ MF น้ำหนัก MW_MF_WEIGHT (0.4)
@@ -155,14 +163,7 @@ public final class TacticalEdge {
         if (!strikers.isEmpty() && !centreBacks.isEmpty()) {
             double paceDiff = average(team, strikers, Player::getPace) - average(opponent, centreBacks, Player::getPace);
             double headDiff = average(team, strikers, Player::getHeading) - average(opponent, centreBacks, Player::getHeading);
-            total += duelShare((paceDiff + headDiff) / 2.0 - NEUTRAL_ST_CB);
-        }
-
-        // โบนัสแนวรับของ CB ตัวเอง
-        List<Player> ownCentreBacks = byPosition(team, Position.CENTER_BACK);
-        if (!ownCentreBacks.isEmpty()) {
-            double defense = average(team, ownCentreBacks, Player::getDefense);
-            total += clamp((defense - NEUTRAL_CB_DEFENSE) * CB_DEFENSE_SHARE_PER_POINT, -CB_DEFENSE_MAX, CB_DEFENSE_MAX);
+            total += strikerVsCentreBack(paceDiff - NEUTRAL_ST_CB_PACE) + strikerVsCentreBack(headDiff - NEUTRAL_ST_CB_HEADING);
         }
 
         // FW สู้ FB และ MW สู้ FB แยกตามฝั่ง (MW น้ำหนักน้อยกว่า เพราะเป็นกองกลางที่ขึ้นมาเล่นริม)
@@ -186,7 +187,15 @@ public final class TacticalEdge {
             total += MIDFIELD_PASSING_WEIGHT * duelShare(diff);
         }
 
-        return clamp(total, -DUELS_TOTAL_MAX, DUELS_TOTAL_MAX);
+        total = clamp(total, -DUELS_TOTAL_MAX, DUELS_TOTAL_MAX);
+
+        // โบนัสแนวรับของ CB ตัวเอง (บวกเสริม ไม่เทียบกับ ST และไม่นับรวมในเพดานคู่ปะทะ)
+        List<Player> ownCentreBacks = byPosition(team, Position.CENTER_BACK);
+        if (!ownCentreBacks.isEmpty()) {
+            double defense = average(team, ownCentreBacks, Player::getDefense);
+            total += clamp((defense - NEUTRAL_CB_DEFENSE) * CB_DEFENSE_SHARE_PER_POINT, -CB_DEFENSE_MAX, CB_DEFENSE_MAX);
+        }
+        return total;
     }
 
     /**
@@ -220,6 +229,10 @@ public final class TacticalEdge {
     /** MF ที่รับ MW: Defense หนักกว่า Pace เล็กน้อย */
     static final ToDoubleFunction<Player> MF_DEFEND =
             p -> MF_DEFEND_PACE_WEIGHT * p.getPace() + MF_DEFEND_DEFENSE_WEIGHT * p.getDefense();
+
+    private static double strikerVsCentreBack(double pointDiff) {
+        return clamp(pointDiff * ST_CB_SHARE_PER_POINT, -ST_CB_MAX, ST_CB_MAX);
+    }
 
     private static double duelShare(double pointDiff) {
         return clamp(pointDiff * DUEL_SHARE_PER_POINT, -DUEL_MAX, DUEL_MAX);
@@ -336,8 +349,10 @@ public final class TacticalEdge {
         for (Player p : team.getStarters()) {
             if (p.getPosition() == Position.GOALKEEPER) {
                 double sweep = (p.getPace() + p.getDefense()) / 2.0;
-                return clamp((sweep - NEUTRAL_KEEPER_SWEEP) * KEEPER_SWEEP_PER_POINT,
-                        -KEEPER_SWEEP_PENALTY_MAX, KEEPER_SWEEP_MAX);
+                if (sweep >= NEUTRAL_KEEPER_SWEEP) {
+                    return Math.min((sweep - NEUTRAL_KEEPER_SWEEP) * KEEPER_SWEEP_PER_POINT, KEEPER_SWEEP_MAX);
+                }
+                return -Math.min((NEUTRAL_KEEPER_SWEEP - sweep) * KEEPER_SWEEP_PENALTY_PER_POINT, KEEPER_SWEEP_PENALTY_MAX);
             }
         }
         return 0;
