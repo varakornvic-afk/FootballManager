@@ -569,14 +569,22 @@ public class HalfTimeDialog extends Stage {
         box.valueProperty().addListener((o, a, b) -> tip.setText(TacticHints.forStance(b)));
         tip.setText(TacticHints.forStance(box.getValue()));
         box.setCellFactory(lv -> new ListCell<>() {
+            // tooltip เดียวต่อช่อง: ถ้าสร้างใหม่ทุกครั้งที่ updateItem ตัวที่กำลังโชว์จะถูกแทนที่แล้วหายทันที
+            private final Tooltip cellTip = new Tooltip();
+            {
+                cellTip.setWrapText(true);
+                cellTip.setMaxWidth(340);
+            }
+
             @Override protected void updateItem(Stance item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty || item == null ? null : item.toString());
                 if (empty || item == null) { setTooltip(null); return; }
-                Tooltip t = new Tooltip(TacticHints.forStance(item));
-                t.setWrapText(true);
-                t.setMaxWidth(340);
-                setTooltip(t);
+                String text = TacticHints.forStance(item);
+                if (!text.equals(cellTip.getText())) {
+                    cellTip.setText(text);
+                }
+                setTooltip(cellTip);
             }
         });
         box.setButtonCell(new ListCell<>() {

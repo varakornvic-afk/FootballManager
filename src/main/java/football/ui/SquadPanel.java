@@ -482,6 +482,13 @@ public class SquadPanel extends ImageBackgroundPanel {
         box.setTooltip(boxTip);
 
         box.setCellFactory(lv -> new ListCell<String>() {
+            // tooltip เดียวต่อช่อง: ถ้าสร้างใหม่ทุกครั้งที่ updateItem ตัวที่กำลังโชว์จะถูกแทนที่แล้วหายทันที
+            private final Tooltip tip = new Tooltip();
+            {
+                tip.setWrapText(true);
+                tip.setMaxWidth(340);
+            }
+
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
@@ -494,9 +501,9 @@ public class SquadPanel extends ImageBackgroundPanel {
                     if (t == null) {
                         setTooltip(null);
                     } else {
-                        Tooltip tip = new Tooltip(t);
-                        tip.setWrapText(true);
-                        tip.setMaxWidth(340);
+                        if (!t.equals(tip.getText())) {
+                            tip.setText(t);
+                        }
                         setTooltip(tip);
                     }
                 }
