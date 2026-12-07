@@ -47,6 +47,8 @@ jar {
     from {
         configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
     }
+    // ใส่ซอร์สโค้ด .java ลงใน jar ด้วย (ข้างในจะมีทั้ง .class และ .java)
+    from sourceSets.main.allJava
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class'
 }
 
